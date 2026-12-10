@@ -1,0 +1,87 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GODOT_VERSION: 4.7.2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare Android SDK
+        shell: bash
+        run: |
+          sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "build-tools;35.0.1" "platforms;android-35"
+      - name: Install Godot and Android export templates
+        shell: bash
+        run: |
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          stem="Godot_v${GODOT_VERSION}-stable"
+          curl --fail --location --retry 3 --silent --show-error "$base/${stem}_linux.x86_64.zip" -o "$RUNNER_TEMP/godot.zip"
+          curl --fail --location --retry 3 --silent --show-error "$base/${stem}_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          install -m 0755 "$RUNNER_TEMP/${stem}_linux.x86_64" "$RUNNER_TEMP/godot"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          target="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$target"
+          unzip -j "$RUNNER_TEMP/templates.tpz" 'templates/android_debug.apk' 'templates/android_release.apk' -d "$target"
+      - name: Configure Android export
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.config/godot" build
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/debug.keystore" -storetype JKS -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Android Debug,O=Android,C=US'
+          cat > "$HOME/.config/godot/editor_settings-4.7.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/debug_keystore = "$RUNNER_TEMP/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+          {
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$RUNNER_TEMP/debug.keystore"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android"
+          } >> "$GITHUB_ENV"
+      - name: Import and test the project
+        run: |
+          godot --headless --editor --path . --import --quit
+          godot --headless --path . --script res://tests/smoke.gd
+      - name: Export and verify signed APK
+        shell: bash
+        run: |
+          godot --headless --path . --export-debug Android build/shuttle-court.apk
+          test -s build/shuttle-court.apk
+          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose build/shuttle-court.apk
+          "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging build/shuttle-court.apk > build/apk-info.txt
+          grep -F "package: name='com.dontforceit.shuttlecourt'" build/apk-info.txt
+          grep -F "native-code: 'arm64-v8a'" build/apk-info.txt
+          (cd build && sha256sum shuttle-court.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shuttle-court-android-debug
+          path: |
+            build/shuttle-court.apk
+            build/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
