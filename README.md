@@ -21,3 +21,8 @@ Install matching Godot export templates and configure Android SDK and JDK in the
     godot --headless --path . --export-debug Android build/shuttle-court.apk
 
 Android packaging requires the SDK/tooling; desktop simulation is not a substitute for testing on a physical Android device.
+
+## v0.1.1
+- Split drag flight: horizontal quadratic drag, vertical damping and gravity. Target-based assisted launch solver, not laboratory-validated 6-DOF.
+- Tap top-right or 1/2/3 to select clear/drop/smash; top-left or F2 cycles CPU difficulty. Buffered swing and swept assistance, 16 procedural feathers and CPU stepping/arm animation.
+- Original geometry only; no third-party motion capture or commercial assets. Actual racket impulse, full 6-DOF, official scoring, multiplayer and device testing remain future work.

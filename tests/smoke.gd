@@ -9,6 +9,17 @@ func check(ok: bool, message: String) -> void:
 		quit(1)
 
 func run() -> void:
+	var flight = load("res://flight.gd")
+	var origin := Vector3(0,2,3)
+	var target := Vector3(1,0.06,-5)
+	var vel: Vector3 = flight.launch_velocity(origin,target,1.5)
+	var pos := origin
+	for i in range(90):
+		var sample: Array[Vector3] = flight.advance(pos,vel,1.0/60.0)
+		pos = sample[0]
+		vel = sample[1]
+	check(pos.distance_to(target)<0.02,"drag solver reaches target")
+	check(flight.swept_distance(Vector3(-2,0,0),Vector3(2,0,0),Vector3.ZERO)<0.001,"swept contact")
 	var game = load("res://Court.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
