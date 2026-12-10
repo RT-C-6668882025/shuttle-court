@@ -1,0 +1,63 @@
+extends SceneTree
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		push_error(message)
+		quit(1)
+
+func run() -> void:
+	var game = load("res://Court.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	game.set_physics_process(false)
+	check(game.state == "serve", "scene initializes in serve state")
+	check(game.camera.current, "first-person camera must be active")
+	var start: Vector3 = game.player.position
+	var down := InputEventScreenTouch.new()
+	down.index = 0
+	down.position = Vector2(120,550)
+	down.pressed = true
+	game._input(down)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 0
+	drag.position = Vector2(165,550)
+	game._input(drag)
+	game.move_ctl(0.1)
+	check(game.player.position.x > start.x + 0.2, "touch drag moves player")
+	down.pressed = false
+	game._input(down)
+	check(game.stick == Vector2.ZERO, "touch release recenters stick")
+	game.player.position = start
+	game.hit()
+	check(game.state == "rally" and game.owner_side == 0, "player serve starts a rally")
+	for i in range(100):
+		game.step_rally(1.0/60.0)
+		if game.owner_side == 1 or game.state != "rally":
+			break
+	check(game.state == "rally" and game.owner_side == 1, "CPU returns ordinary serve")
+	game.shuttle.position = game.player.position + Vector3(0,1.5,-0.75)
+	game.swing = 0
+	game.hit()
+	check(game.owner_side == 0 and game.state == "rally", "reachable return reverses flight")
+	game.shuttle.position = Vector3(0,0.3,1)
+	game.launch(0,Vector3(0,0.06,-1),0.5,0.1)
+	for i in range(35):
+		if game.state == "rally":
+			game.step_rally(1.0/60.0)
+	check(game.state == "point" and game.points[1] == 1 and game.last_call.begins_with("NET"), "net fault awards CPU a point")
+	game.shuttle.position = Vector3(0,2.5,-3)
+	game.launch(1,Vector3(3.2,0.06,5),1.2,2.0)
+	for i in range(80):
+		if game.state == "rally":
+			game.step_rally(1.0/60.0)
+	check(game.state == "point" and game.points[0] == 1 and game.last_call.begins_with("OUT"), "out awards player a point")
+	game.points = [10,0]
+	game.finish_point(0,"IN")
+	check(game.state == "match", "game ends at 11 with a two-point lead")
+	game.hit()
+	check(game.state == "serve" and game.points == [0,0], "restart clears score")
+	print("PASS: boot, first person, touch movement, serve, CPU rally, player return, net and out scoring, match, restart")
+	quit()
