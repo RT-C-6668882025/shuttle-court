@@ -16,3 +16,5 @@ Godot 4 导入 project.godot；运行 tests/smoke.gd 无头测试。GitHub Actio
 ## 产品与开发计划
 
 [查看完整功能清单与版本路线图（ROADMAP.md）](ROADMAP.md)
+
+[查看技术资料库（What / How / Why）](docs/RESEARCH.md)
