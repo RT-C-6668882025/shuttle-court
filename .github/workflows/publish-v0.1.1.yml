@@ -1,0 +1,37 @@
+name: Publish v0.1.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-v0.1.1.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: shuttle-court-android-debug
+          run-id: 48600989237
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Verify artifact
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS
+          test -s shuttle-court.apk
+      - name: Publish tested APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view v0.1.1 >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 1
+          fi
+          gh release create v0.1.1 dist/shuttle-court.apk dist/SHA256SUMS \
+            --target 987081edf4ac2b9c377c74967e1d5b1b701ce58e \
+            --title "Shuttle Court v0.1.1" \
+            --notes "Android ARM64 prototype. Adds drag-based flight, shot selection, buffered swing, swept hit assistance, AI difficulty and procedural motion. CI build and signature verification passed; physical device installation has not been tested. Uninstall the old version before installing because debug signing keys differ."
