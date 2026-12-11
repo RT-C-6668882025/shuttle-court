@@ -57,3 +57,12 @@ static func crossing_time(origin: Vector3, vel: Vector3, dt: float, kind: int, a
 		else:
 			high = mid
 	return high
+
+# The transient term of the vertical displacement is bounded by
+# max(vel.y + terminal_speed, 0) / KV, giving a bracket for ground contact.
+static func predict_landing(origin: Vector3, vel: Vector3, kind: int) -> Vector3:
+	var terminal_speed := G/KV
+	var height := maxf(origin.y-0.06,0.0)
+	var upper_time := (height+maxf(vel.y+terminal_speed,0.0)/KV)/terminal_speed
+	var landing_time := crossing_time(origin,vel,upper_time,kind,Vector3.AXIS_Y,0.06)
+	return advance(origin,vel,landing_time,kind)[0]

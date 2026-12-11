@@ -33,6 +33,19 @@ func run() -> void:
 	check(flight.advance_attitude(spun,Vector3.ZERO,0.1) == spun,"stationary shuttle retains attitude")
 	var half_step: Basis = flight.advance_attitude(Basis.IDENTITY,spin_velocity,0.025)
 	check(flight.advance_attitude(half_step,spin_velocity,0.025).is_equal_approx(spun),"aligned spin is independent of step subdivision")
+	for kind in [0,1]:
+		for direction in [Vector3(-4,12,8),Vector3(2,-7,-9)]:
+			var forecast: Vector3 = flight.predict_landing(origin,direction,kind)
+			var sampled := origin
+			var sampled_vel: Vector3 = direction
+			while sampled.y > 0.06:
+				var prev := sampled
+				var step: Array[Vector3] = flight.advance(sampled,sampled_vel,1.0/120.0,kind)
+				sampled = step[0]
+				sampled_vel = step[1]
+				if sampled.y <= 0.06:
+					var fraction := (prev.y-0.06)/(prev.y-sampled.y)
+					check(forecast.distance_to(prev.lerp(sampled,fraction))<0.001,"forecast matches sampled descent within 1 mm")
 	var game = load("res://Court.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
@@ -83,11 +96,12 @@ func run() -> void:
 	game.hit()
 	check(game.dest.z < -5.5,"long serve targets backcourt")
 	check(game.state == "rally" and game.owner_side == 0, "player serve starts a rally")
+	game.dest = Vector3(8,0.06,-10)
 	for i in range(125):
 		game.step_rally(1.0/60.0)
 		if game.owner_side == 1 or game.state != "rally":
 			break
-	check(game.state == "rally" and game.owner_side == 1, "CPU returns ordinary serve")
+	check(game.state == "rally" and game.owner_side == 1, "CPU returns actual serve even when planned target is stale")
 	game.swing = 0
 	game.shuttle.position = Vector3(0,2,-3)
 	game.previous_shuttle = game.shuttle.position

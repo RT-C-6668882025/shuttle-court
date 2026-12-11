@@ -27,6 +27,7 @@ var owner_side := 0
 var state := "serve"
 var from := Vector3.ZERO
 var dest := Vector3.ZERO
+var predicted_landing := Vector3.ZERO
 var time := 0.0
 var duration := 1.0
 var arch := 3.0
@@ -837,8 +838,9 @@ func launch(side: int, target: Vector3, flight: float, hump: float) -> void:
 	previous_shuttle = shuttle.position
 	velocity = Flight.launch_velocity(from,dest,duration,profile.shuttle_kind)
 	hit_speed = velocity.length()*3.6
+	predicted_landing = Flight.predict_landing(from,velocity,profile.shuttle_kind)
 	marker.visible = side == 1
-	marker.position = Vector3(target.x,0.014,target.z)
+	marker.position = Vector3(predicted_landing.x,0.014,predicted_landing.z)
 
 func step_rally(dt: float) -> void:
 	var old := shuttle.position
@@ -864,7 +866,6 @@ func step_rally(dt: float) -> void:
 			next = crossing
 			next.z = 0.0
 	time += step
-	var t := time/duration
 	velocity = result[1]
 	shuttle.position = next
 	trail.append(next)
@@ -880,9 +881,9 @@ func step_rally(dt: float) -> void:
 		finish_point(owner_side if in_bounds else 1-owner_side, "IN" if in_bounds else "OUT")
 		return
 	if owner_side == 0:
-		var retreat := Vector3(clampf(dest.x,-2.5,2.5),0,clampf(dest.z-0.28,-6.35,-1.18))
+		var retreat := Vector3(clampf(predicted_landing.x,-2.5,2.5),0,clampf(predicted_landing.z-0.28,-6.35,-1.18))
 		ai.position = ai.position.move_toward(retreat,dt*float([3.8,4.0,5.3][difficulty]))
-		if absf(dest.x) <= SIDE and absf(dest.z) <= BACK and t > 0.64 and t < 0.94 and next.z < -0.35 and next.y > 0.42 and next.y < 2.04 and Vector2(ai.position.x-next.x,ai.position.z-next.z).length() < 0.90:
+		if absf(predicted_landing.x) <= SIDE+0.0001 and absf(predicted_landing.z) <= BACK+0.0001 and velocity.y < 0 and next.z < -0.35 and next.y > 0.42 and next.y < 2.04 and Vector2(ai.position.x-next.x,ai.position.z-next.z).length() < 0.90:
 			hit_ai(false)
 			return
 	else:
