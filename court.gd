@@ -89,11 +89,16 @@ var drill_count := 0
 var tournament_round := 0
 var training_good := 0
 var last_quality := 1.0
-var frames: Array[Vector3] = []
-var last_frames: Array[Vector3] = []
+const REPLAY_LIMIT := 1200
+var replay_nodes: Array[Node3D] = []
+var frames: Array[Transform3D] = []
+var last_frames: Array[Transform3D] = []
+var next_frame := 0
+var replay_start := 0
+var marker_was_visible := false
 var replay_on := false
 var replay_index := 0.0
-var replay_saved: Array[Vector3] = []
+var replay_saved: Array[Transform3D] = []
 var trail: Array[Vector3] = []
 var hit_audio := AudioStreamPlayer3D.new()
 var config_count := 16
@@ -140,6 +145,9 @@ func _ready() -> void:
 	disk.bottom_radius = 0.22
 	disk.height = 0.008
 	marker = mesh(self, disk, Vector3.ZERO, LIME)
+	replay_nodes.assign([player,ai,shuttle,player_arm,racket,ai_arm,ai_racket])
+	replay_nodes.append_array(player_legs)
+	replay_nodes.append_array(ai_legs)
 	build_hud()
 	build_sound()
 	reset_point()
@@ -409,30 +417,41 @@ func start_mode(new_mode: int) -> void:
 	update_menu()
 
 func capture_frame() -> void:
-	if frames.size() < 18000:
-		frames.append(player.position)
-		frames.append(ai.position)
-		frames.append(shuttle.position)
+	var width := replay_nodes.size()
+	if next_frame*width == frames.size():
+		frames.resize(frames.size()+width)
+	for i in range(width):
+		frames[next_frame*width+i] = replay_nodes[i].transform
+	next_frame = (next_frame+1)%REPLAY_LIMIT
 
 func start_replay() -> void:
-	if last_frames.size() < 6:
+	if replay_on or last_frames.is_empty():
 		return
-	replay_saved = [player.position,ai.position,shuttle.position]
+	replay_saved.clear()
+	for node in replay_nodes:
+		replay_saved.append(node.transform)
+	marker_was_visible = marker.visible
+	marker.visible = false
 	replay_index = 0.0
 	replay_on = true
+	tick_replay(0)
+
+func stop_replay() -> void:
+	for i in range(replay_nodes.size()):
+		replay_nodes[i].transform = replay_saved[i]
+	marker.visible = marker_was_visible
+	replay_on = false
 
 func tick_replay(dt: float) -> void:
-	replay_index += dt*24.0
-	var idx := int(replay_index)*3
-	if idx+2 >= last_frames.size():
-		player.position = replay_saved[0]
-		ai.position = replay_saved[1]
-		shuttle.position = replay_saved[2]
-		replay_on = false
+	replay_index += dt*Engine.physics_ticks_per_second*0.4
+	var width := replay_nodes.size()
+	var frame_count := floori(float(last_frames.size())/width)
+	if replay_index >= frame_count:
+		stop_replay()
 		return
-	player.position = last_frames[idx]
-	ai.position = last_frames[idx+1]
-	shuttle.position = last_frames[idx+2]
+	var index := ((replay_start+int(replay_index))%frame_count)*width
+	for i in range(width):
+		replay_nodes[i].transform = last_frames[index+i]
 
 func action_ready() -> bool:
 	return not menu_open and not replay_on and (state == "match" or (swing <= 0.25 and ((state == "serve" and owner_side == 0) or can_hit())))
@@ -450,6 +469,8 @@ func choose_hit(i: int) -> void:
 
 func draw_pad() -> void:
 	var s := ui.size
+	if replay_on:
+		return
 	if menu_open:
 		ui.draw_rect(Rect2(Vector2.ZERO,s),Color("#14232f"))
 		if stats_open:
@@ -491,6 +512,10 @@ func draw_pad() -> void:
 			ui.draw_circle(p,2.2,color)
 
 func pointer_menu(p: Vector2) -> bool:
+	if replay_on:
+		stop_replay()
+		refresh_hud()
+		return true
 	if menu_open:
 		if stats_open:
 			stats_open = false
@@ -511,8 +536,6 @@ func pointer_menu(p: Vector2) -> bool:
 	if p.x > ui.size.x-260 and p.y > ui.size.y-320 and p.y < ui.size.y-265:
 		shot_bank = 1-shot_bank
 		refresh_hud()
-		return true
-	if replay_on:
 		return true
 	if state != "rally" or p.y < 75:
 		return false
@@ -536,6 +559,11 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and pointer_menu(e.position):
 		return
 	if e is InputEventKey and e.pressed and not e.echo:
+		if replay_on:
+			if e.keycode == KEY_ESCAPE:
+				stop_replay()
+				refresh_hud()
+			return
 		if e.keycode == KEY_ESCAPE:
 			menu_open = stats_open or not menu_open
 			stats_open = false
@@ -698,6 +726,7 @@ func reset_point() -> void:
 	shoe_delay = 0.0
 	state = "serve"
 	frames.clear()
+	next_frame = 0
 	trail.clear()
 	rally_hits = 0
 	serve_x = 0.85 if points[owner_side] % 2 == 0 else -0.85
@@ -843,8 +872,11 @@ func step_rally(dt: float) -> void:
 		finish_point(owner_side if in_bounds else 1-owner_side, "IN" if in_bounds else "OUT")
 
 func finish_point(winner: int, call: String) -> void:
-	last_frames.assign(frames)
-	frames.clear()
+	capture_frame()
+	replay_start = next_frame if frames.size() == REPLAY_LIMIT*replay_nodes.size() else 0
+	last_frames = frames
+	frames = []
+	next_frame = 0
 	profile.save_data()
 	if mode in [1,2,3]:
 		drill_count += 1
@@ -894,12 +926,12 @@ func refresh_hud() -> void:
 		"match":
 			prompt.text = "你赢了！" if owner_side == 0 else "对手获胜"
 			touch_label.text = "再来一局"
-	if replay_on:
-		prompt.text = "上回合 · 慢动作回放"
 	if mode in [2,3] and state == "match":
 		prompt.text = "训练完成 · 有效击球 %d" % training_good
 	if mode == 4 and state == "match" and owner_side == 0:
 		prompt.text = "锦标赛冠军！" if tournament_round >= 2 else "晋级下一轮"
+	if replay_on:
+		prompt.text = "上回合慢动作 · 点击退出"
 	for l in hit_labels:
 		l.visible = l.visible and not menu_open and not replay_on
 	for l in play_only_labels:

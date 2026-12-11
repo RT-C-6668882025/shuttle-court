@@ -172,6 +172,22 @@ func run() -> void:
 	game.pointer_menu(target_pixel)
 	game.reset_point()
 	check(not game.target_selected,"point reset clears placement")
+	for i in range(game.REPLAY_LIMIT+2):
+		game.player_arm.rotation.x = 0.001*i
+		game.capture_frame()
+	game.shuttle.rotation.z = 0.75
+	game.finish_point(0,"IN")
+	game.reset_point()
+	game.player_arm.rotation.x = -0.25
+	game.start_replay()
+	check(is_equal_approx(game.player_arm.rotation.x,0.003),"replay starts with oldest retained pose")
+	game.tick_replay((game.REPLAY_LIMIT-0.5)/(Engine.physics_ticks_per_second*0.4))
+	check(is_equal_approx(game.shuttle.rotation.z,0.75),"terminal frame includes shuttle attitude")
+	game.tick_replay(1.0)
+	check(not game.replay_on and is_equal_approx(game.player_arm.rotation.x,-0.25) and game.shuttle.rotation.is_zero_approx(),"playback restores live pose")
+	game.start_replay()
+	game.pointer_menu(Vector2.ZERO)
+	check(not game.replay_on and not game.menu_open and is_equal_approx(game.player_arm.rotation.x,-0.25),"touch exits replay without advancing play")
 	if failed:
 		quit(1)
 		return
