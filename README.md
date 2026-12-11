@@ -1,28 +1,14 @@
-# Shuttle Court
+# 羽毛球对决
 
-Android-first first-person badminton prototype in Godot 4 (GDScript). Original placeholder geometry; no third-party game assets.
+Android 优先的 Godot 3D 单打羽毛球原型。
 
-- Landscape touch: drag the left pad to move, drag on the right to look, tap the round button to serve or swing.
-- Desktop: WASD, mouse look after click, left click or Space to hit, Esc to release mouse.
-- Lead the landing marker and swing when HIT NOW appears. The camera direction aims your return.
-- CPU singles, modeled net and boundaries, restartable 11-point prototype rule (win by two, cap 15). This is not a full implementation of official tournament rules.
+- 默认第三人称广角，镜头轻微跟踪来球，屏幕标出羽毛球及预计落点。
+- 左侧拖动移动，右侧三个球路按钮只有来球进入击球范围时才点亮并允许操作。
+- 默认简单难度；点击左上角切换简单、普通、困难。
+- 桌面：WASD 移动，空格或 1 高远球/发球，2 吊球，3 杀球，F2 切换难度。
+- 空气阻力简化模型、辅助击球、程序化人物动画、计分、音效、震动。11 分原型规则，非正式比赛规则。
 
-## Run
+## 构建
+Godot 4 导入 project.godot；运行 tests/smoke.gd 无头测试。GitHub Actions 构建并签名 ARM64 Android APK。
 
-Import project.godot in Godot 4 and press F6 on Court.tscn or F5 for the project.
-
-    godot --headless --path . --script res://tests/smoke.gd
-
-## Export Android
-
-Install matching Godot export templates and configure Android SDK and JDK in the editor. Then use the Android export preset:
-
-    mkdir -p build
-    godot --headless --path . --export-debug Android build/shuttle-court.apk
-
-Android packaging requires the SDK/tooling; desktop simulation is not a substitute for testing on a physical Android device.
-
-## v0.1.1
-- Split drag flight: horizontal quadratic drag, vertical damping and gravity. Target-based assisted launch solver, not laboratory-validated 6-DOF.
-- Tap top-right or 1/2/3 to select clear/drop/smash; top-left or F2 cycles CPU difficulty. Buffered swing and swept assistance, 16 procedural feathers and CPU stepping/arm animation.
-- Original geometry only; no third-party motion capture or commercial assets. Actual racket impulse, full 6-DOF, official scoring, multiplayer and device testing remain future work.
+当前尚未使用专业动作捕捉和真实拍面碰撞模型，也未进行真机测试。调试签名每次生成，升级时可能需要卸载旧版。

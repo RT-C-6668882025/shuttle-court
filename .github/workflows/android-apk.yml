@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -94,3 +94,18 @@ jobs:
             build/SHA256SUMS
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish v0.1.2 APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          if gh release view v0.1.2 >/dev/null 2>&1; then
+            echo "Release already exists; not overwriting."
+            exit 0
+          fi
+          gh release create v0.1.2 build/shuttle-court.apk build/SHA256SUMS \
+            --target "$GITHUB_SHA" \
+            --title "羽毛球对决 v0.1.2" \
+            --notes "中文界面、默认第三人称广角、来球高亮、击球距离判定、三个击球按钮自动启用。安装前卸载旧版；尚未进行真机安装测试。"

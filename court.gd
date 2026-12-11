@@ -43,26 +43,36 @@ var velocity := Vector3.ZERO
 var previous_shuttle := Vector3.ZERO
 var swing_buffer := 0.0
 var shot := 0
-var shot_names := ["CLEAR","DROP","SMASH"]
+var shot_names := ["高远球","吊球","杀球"]
 var shot_label: Label
 var speed_label: Label
-var difficulty := 1
+var difficulty := 0
 var hit_speed := 0.0
 var ai_legs: Array[Node3D] = []
 var ai_arm: Node3D
 var gait := 0.0
 var ai_prev := Vector3.ZERO
+var player_legs: Array[Node3D] = []
+var player_arm: Node3D
+var player_prev := Vector3.ZERO
+var player_gait := 0.0
+var hit_labels: Array[Label] = []
+var aim_bias := 0.0
+var chinese_font := SystemFont.new()
+var hint_label: Label
+var camera_initialized := false
 
 func _ready() -> void:
 	arena()
 	add_child(player)
-	player.add_child(camera)
-	camera.position = Vector3(0, 1.62, 0)
-	camera.fov = 76.0
+	add_child(camera)
+	camera.fov = 79.0
 	camera.current = true
-	camera.rotation.x = pitch
-	camera.add_child(racket)
-	build_racket(racket, true)
+	build_player()
+	player_arm.add_child(racket)
+	build_racket(racket, false)
+	chinese_font.font_names = PackedStringArray(["Noto Sans CJK SC","Noto Sans SC","Noto Sans CJK","sans-serif"])
+	chinese_font.allow_system_fallback = true
 	add_child(ai)
 	box(ai, Vector3(0.37, 0.58, 0.23), Vector3(0, 1.24, 0), Color("#f38765"))
 	ball(ai, 0.135, Vector3(0, 1.68, 0), Cork)
@@ -94,6 +104,37 @@ func _ready() -> void:
 	build_hud()
 	build_sound()
 	reset_point()
+	update_camera(1.0)
+	refresh_hud()
+
+func build_player() -> void:
+	box(player,Vector3(0.43,0.60,0.25),Vector3(0,1.24,0),Color("#53aef0"))
+	ball(player,0.135,Vector3(0,1.69,0),Cork)
+	box(player,Vector3(0.34,0.20,0.23),Vector3(0,0.85,0),NAVY)
+	for x in [-0.12,0.12]:
+		var leg := Node3D.new()
+		player.add_child(leg)
+		leg.position = Vector3(x,0.82,0)
+		player_legs.append(leg)
+		box(leg,Vector3(0.12,0.66,0.14),Vector3(0,-0.34,0),NAVY)
+		box(leg,Vector3(0.16,0.10,0.27),Vector3(0,-0.74,-0.04),WHITE)
+	player_arm = Node3D.new()
+	player.add_child(player_arm)
+	player_arm.position = Vector3(0.27,1.48,0)
+	box(player_arm,Vector3(0.13,0.43,0.14),Vector3(0,-0.19,-0.08),Cork)
+	box(player,Vector3(0.12,0.42,0.13),Vector3(-0.27,1.18,-0.05),Cork)
+	
+func update_camera(dt: float) -> void:
+	var tracking := Vector3(0,1.45,-0.25)
+	if state == "rally":
+		tracking.x = clampf(shuttle.position.x*0.20,-0.65,0.65)
+		tracking.y = clampf(1.35+shuttle.position.y*0.22,1.45,2.65)
+	var desired := Vector3(player.position.x*0.25,7.1,10.75)
+	var blend := 1.0 if not camera_initialized else 1.0-exp(-dt*6.0)
+	camera.position = camera.position.lerp(desired,blend)
+	var next_basis := camera.transform.looking_at(tracking,Vector3.UP).basis
+	camera.basis = camera.basis.slerp(next_basis,blend).orthonormalized()
+	camera_initialized = true
 
 func mesh(parent: Node3D, shape: Mesh, pos: Vector3, color: Color) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
@@ -177,16 +218,19 @@ func build_hud() -> void:
 	layer.add_child(ui)
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	score = label(34, Control.PRESET_CENTER_TOP, Vector2(430,62), Vector2(0,22))
-	prompt = label(21, Control.PRESET_CENTER_TOP, Vector2(900,74), Vector2(0,84))
-	var cross := label(29, Control.PRESET_CENTER, Vector2(40,40), Vector2.ZERO)
-	cross.text = "·"
-	var move := label(19, Control.PRESET_BOTTOM_LEFT, Vector2(154,98), Vector2(40,-30))
-	move.text = "MOVE\n drag"
-	touch_label = label(23, Control.PRESET_BOTTOM_RIGHT, Vector2(154,98), Vector2(-38,-30))
-	touch_label.text = "SERVE"
-	shot_label = label(19,Control.PRESET_TOP_RIGHT,Vector2(210,48),Vector2(-225,18))
-	speed_label = label(17,Control.PRESET_TOP_LEFT,Vector2(205,48),Vector2(12,18))
+	score = label(34,Control.PRESET_CENTER_TOP,Vector2(430,62),Vector2(0,10))
+	prompt = label(24,Control.PRESET_CENTER_TOP,Vector2(800,66),Vector2(0,65))
+	var move := label(21,Control.PRESET_BOTTOM_LEFT,Vector2(154,98),Vector2(40,-30))
+	move.text = "移动"
+	for i in range(3):
+		var l := label(24,Control.PRESET_TOP_LEFT,Vector2(140,78),Vector2.ZERO)
+		hit_labels.append(l)
+	touch_label = hit_labels[0]
+	shot_label = label(18,Control.PRESET_TOP_RIGHT,Vector2(210,48),Vector2(-225,12))
+	shot_label.text = "第三人称 · 自动跟球"
+	speed_label = label(18,Control.PRESET_TOP_LEFT,Vector2(215,48),Vector2(12,12))
+	hint_label = label(18,Control.PRESET_BOTTOM_LEFT,Vector2(400,42),Vector2(165,-15))
+	hint_label.text = "左侧移动 · 绿色按钮可击球"
 	get_viewport().size_changed.connect(func(): ui.queue_redraw())
 	ui.draw.connect(draw_pad)
 
@@ -195,6 +239,7 @@ func label(font: int, anchor: int, dims: Vector2, offset: Vector2) -> Label:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font",chinese_font)
 	l.add_theme_font_size_override("font_size", font)
 	l.add_theme_color_override("font_shadow_color", Color(0,0,0,0.88))
 	l.add_theme_constant_override("shadow_offset_x", 1)
@@ -213,82 +258,106 @@ func label(font: int, anchor: int, dims: Vector2, offset: Vector2) -> Label:
 		l.position -= dims
 	return l
 
+func hit_center(i: int) -> Vector2:
+	if i == 0:
+		return Vector2(ui.size.x-105,ui.size.y-90)
+	return Vector2(ui.size.x-105,ui.size.y-90-i*112.0)
+
+func action_ready() -> bool:
+	return state == "match" or (swing <= 0.25 and ((state == "serve" and owner_side == 0) or can_hit()))
+
+func choose_hit(i: int) -> void:
+	if not action_ready():
+		return
+	if i > 0 and state != "rally":
+		return
+	shot = i
+	hit()
+
 func draw_pad() -> void:
 	var s := ui.size
-	for center in [Vector2(117,s.y-79), Vector2(s.x-115,s.y-79)]:
-		ui.draw_circle(center, 62.0, Color(0.04,0.09,0.12,0.65))
-		ui.draw_arc(center, 62.0, 0, TAU, 48, Color(0.86,0.96,0.84,0.65), 2)
+	var center := Vector2(117,s.y-79)
+	ui.draw_circle(center,62.0,Color(0.04,0.09,0.12,0.65))
+	ui.draw_arc(center,62.0,0,TAU,48,Color(0.86,0.96,0.84,0.65),2)
 	if move_id >= 0:
-		ui.draw_circle(stick_origin + stick*47, 17, Color(0.82,0.94,0.62,0.65))
+		ui.draw_circle(stick_origin+stick*47,17,Color(0.82,0.94,0.62,0.65))
+	for i in range(3):
+		if i > 0 and state != "rally":
+			continue
+		var c := hit_center(i)
+		var enabled := action_ready()
+		ui.draw_circle(c,48,Color("#188453") if enabled else Color(0.07,0.10,0.13,0.64))
+		ui.draw_arc(c,48,0,TAU,48,LIME if enabled else Color("#62747d"),3)
+	# Screen-space ring keeps the shuttle visible even at a distance.
+	if state == "rally" or state == "serve":
+		if not camera.is_position_behind(shuttle.global_position):
+			var p := camera.unproject_position(shuttle.global_position)
+			p = Vector2(clampf(p.x,24,s.x-24),clampf(p.y,110,s.y-24))
+			var color := LIME if can_hit() else Color("#f7dc69")
+			ui.draw_arc(p,13,0,TAU,24,color,2.5)
+			ui.draw_circle(p,2.2,color)
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
 		if e.pressed:
-			if e.position.x > ui.size.x-240 and e.position.y < 85:
-				shot = (shot+1)%3
-			elif e.position.x < 220 and e.position.y < 85:
+			if e.position.x < 230 and e.position.y < 70:
 				difficulty = (difficulty+1)%3
-			elif e.position.distance_to(Vector2(ui.size.x-115,ui.size.y-79)) < 75.0:
-				hit()
-			elif e.position.x < ui.size.x * 0.48 and move_id < 0:
+				return
+			for i in range(3):
+				if e.position.distance_to(hit_center(i)) < 58.0 and (i == 0 or state == "rally"):
+					choose_hit(i)
+					return
+			if e.position.x < ui.size.x*0.62 and move_id < 0:
 				move_id = e.index
 				stick_origin = e.position
-			elif look_id < 0:
-				look_id = e.index
-		else:
-			if e.index == move_id:
-				move_id = -1
-				stick = Vector2.ZERO
-			if e.index == look_id:
-				look_id = -1
+		elif e.index == move_id:
+			move_id = -1
+			stick = Vector2.ZERO
 		ui.queue_redraw()
-	elif e is InputEventScreenDrag:
-		if e.index == move_id:
-			stick = ((e.position-stick_origin)/56.0).limit_length()
-			ui.queue_redraw()
-		elif e.index == look_id:
-			look(e.relative, 0.0045)
-	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		look(e.relative, 0.0028)
+	elif e is InputEventScreenDrag and e.index == move_id:
+		stick = ((e.position-stick_origin)/56.0).limit_length()
+		ui.queue_redraw()
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		hit()
+		for i in range(3):
+			if e.position.distance_to(hit_center(i)) < 58.0 and (i == 0 or state == "rally"):
+				choose_hit(i)
+				return
 	elif e is InputEventKey and e.pressed and not e.echo:
-		if e.keycode == KEY_ESCAPE:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		elif e.keycode == KEY_SPACE:
-			hit()
-		elif e.keycode == KEY_1:
-			shot = 0
+		if e.keycode == KEY_SPACE or e.keycode == KEY_1:
+			choose_hit(0)
 		elif e.keycode == KEY_2:
-			shot = 1
+			choose_hit(1)
 		elif e.keycode == KEY_3:
-			shot = 2
+			choose_hit(2)
 		elif e.keycode == KEY_F2:
 			difficulty = (difficulty+1)%3
-
-func look(rel: Vector2, sensitivity: float) -> void:
-	player.rotation.y = clampf(player.rotation.y-rel.x*sensitivity, -1.3, 1.3)
-	pitch = clampf(pitch-rel.y*sensitivity, -0.86, 0.86)
 
 func move_ctl(dt: float) -> void:
 	var v := stick
 	v.x += float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A))
 	v.y += float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))
 	v = v.limit_length()
-	player.position += Vector3(v.x,0,v.y).rotated(Vector3.UP,player.rotation.y)*dt*5.4
+	if absf(v.x)>0.15:
+		aim_bias = v.x
+	player.position += Vector3(v.x,0,v.y)*dt*5.4
 	player.position.x = clampf(player.position.x,-3.65,3.65)
 	player.position.z = clampf(player.position.z,0.6,7.1)
 
 func _physics_process(dt: float) -> void:
 	move_ctl(dt)
-	camera.rotation.x = pitch
 	swing_buffer = maxf(0.0,swing_buffer-dt)
 	swing = maxf(0.0,swing-dt*3.8)
 	ai_swing = maxf(0.0,ai_swing-dt*3.4)
 	var swing_arc := sin(swing*PI)
-	racket.position = Vector3(0.35-swing_arc*0.29,-0.64+swing_arc*0.36,-0.76)
-	racket.rotation = Vector3(-0.22-swing_arc*0.70,-0.12,-0.37+swing_arc*1.05)
+	player_arm.rotation.x = -0.4-swing_arc*1.65
+	player_arm.rotation.z = -0.25+swing_arc*0.55
+	racket.position = Vector3(0,-0.40,-0.10)
+	racket.rotation = Vector3(-0.25-swing_arc*0.55,0,0.45)
+	var player_speed := player.position.distance_to(player_prev)/maxf(dt,0.001)
+	player_gait += player_speed*dt*5.5
+	for i in range(player_legs.size()):
+		player_legs[i].rotation.x = sin(player_gait+PI*i)*minf(player_speed*0.14,0.75)
+	player_prev = player.position
 	ai_racket.position = Vector3(0.32,1.05,-0.12+sin(ai_swing*PI)*0.3)
 	ai_racket.rotation.z = 0.22-sin(ai_swing*PI)*1.1
 	var ai_speed := ai.position.distance_to(ai_prev)/maxf(dt,0.001)
@@ -309,6 +378,7 @@ func _physics_process(dt: float) -> void:
 			cooldown -= dt
 			if cooldown <= 0.0:
 				reset_point()
+	update_camera(dt)
 	refresh_hud()
 
 func build_sound() -> void:
@@ -335,7 +405,9 @@ func reset_point() -> void:
 	serve_x = 0.85 if points[owner_side] % 2 == 0 else -0.85
 	player.position = Vector3(serve_x,0,3.6)
 	player.rotation.y = 0.0
-	pitch = 0.03
+	aim_bias = 0.0
+	swing = 0.0
+	player_prev = player.position
 	ai.position = Vector3(-serve_x,0,-3.6)
 	shuttle.position = (player.position if owner_side == 0 else ai.position) + Vector3(0,1.23,-0.6 if owner_side == 0 else 0.6)
 	shuttle.rotation = Vector3.ZERO
@@ -350,40 +422,46 @@ func reset_point() -> void:
 func can_hit() -> bool:
 	if state != "rally" or owner_side != 1 or shuttle.position.z < 0.30:
 		return false
-	var p := camera.to_local(shuttle.position)
-	var prev := camera.to_local(previous_shuttle)
-	var assisted := p.z < 0.44 and p.z > -1.65 and absf(p.x) < 1.18 and p.y > -1.32 and p.y < 1.18
-	return assisted or Flight.swept_distance(prev,p,Vector3(0,0,-0.72)) < 0.88
+	var reach := float([1.95,1.55,1.20][difficulty])
+	var p := shuttle.position-player.position
+	var prev := previous_shuttle-player.position
+	var d := Vector2(p.x,p.z).length()
+	if p.y >= 0.18 and p.y <= 3.20 and d <= reach:
+		return true
+	return Flight.swept_distance(prev,p,Vector3(0,1.60,0)) <= reach*0.76
 
 func hit() -> void:
+	if not action_ready():
+		return
 	if state == "match":
 		points = [0,0]
 		owner_side = 0
 		reset_point()
-		return
-	if swing > 0.25:
+		refresh_hud()
 		return
 	swing = 1.0
 	if state == "serve" and owner_side == 0:
-		shuttle.position = player.position + Vector3(0,1.18,-0.5)
+		shuttle.position = player.position+Vector3(0,1.18,-0.5)
 		play_hit(true)
 		launch(0,Vector3(-serve_x*1.6,0.06,-4.5),1.57,2.10)
 	elif can_hit():
 		player_return()
-	elif state == "rally" and owner_side == 1:
-		swing_buffer = 0.16
+	refresh_hud()
 
 func player_return() -> void:
 	swing_buffer = 0.0
-	var aim := -camera.global_transform.basis.z
-	var x := player.position.x+aim.x*5.2
-	var z := clampf(-4.8-aim.y*3.6,-7.5,-1.4)
-	var flight := 1.55
+	var x := clampf(aim_bias*2.10,-2.35,2.35)
+	var z := -5.55
+	var flight := 1.68
 	if shot == 1:
-		z = clampf(-2.25-aim.y*1.4,-3.5,-0.85)
-		flight = 1.12
+		z = -2.10
+		flight = 1.40
 	elif shot == 2:
-		flight = 0.74 if shuttle.position.y > 2.0 else 1.16
+		z = -4.60
+		flight = 0.86 if shuttle.position.y > 2.0 else 1.40
+	# Assisted low-contact shots lift over the net rather than diving into it.
+	if shuttle.position.y < 1.2:
+		flight = maxf(flight,1.65)
 	play_hit(true)
 	launch(0,Vector3(x,0.06,z),flight,2.12)
 
@@ -392,13 +470,16 @@ func hit_ai(serving: bool) -> void:
 	play_hit(false)
 	var x := clampf(player.position.x + randf_range(-1.75,1.75),-2.43,2.43)
 	var z := clampf(player.position.z + randf_range(0.4,1.4),2.15,6.2)
+	if difficulty == 0 and not serving:
+		x = clampf(player.position.x+randf_range(-0.85,0.85),-2.35,2.35)
+		z = clampf(player.position.z+randf_range(-0.5,0.75),2.15,6.2)
 	if difficulty == 2 and not serving:
 		x = -2.25 if player.position.x > 0.0 else 2.25
 		z = 5.9 if player.position.z < 3.8 else 2.1
 	if serving:
 		x = serve_x*1.55
 		z = 4.7
-	launch(1,Vector3(x,0.06,z),[1.95,1.74,1.48][difficulty],2.25)
+	launch(1,Vector3(x,0.06,z),[2.12,1.74,1.48][difficulty],2.25)
 
 func launch(side: int, target: Vector3, flight: float, hump: float) -> void:
 	state = "rally"
@@ -431,12 +512,9 @@ func step_rally(dt: float) -> void:
 		if crossing.y < NET+0.05 and absf(crossing.x) <= 3.13:
 			finish_point(1-owner_side,"NET")
 			return
-	if swing_buffer > 0.0 and can_hit():
-		player_return()
-		return
 	if owner_side == 0:
 		var retreat := Vector3(clampf(dest.x,-2.5,2.5),0,clampf(dest.z-0.28,-6.35,-1.18))
-		ai.position = ai.position.move_toward(retreat,dt*float([3.0,4.0,5.3][difficulty]))
+		ai.position = ai.position.move_toward(retreat,dt*float([3.8,4.0,5.3][difficulty]))
 		if absf(dest.x) <= SIDE and absf(dest.z) <= BACK and t > 0.64 and t < 0.94 and next.z < -0.35 and next.y > 0.42 and next.y < 2.04 and Vector2(ai.position.x-next.x,ai.position.z-next.z).length() < 0.90:
 			hit_ai(false)
 			return
@@ -449,7 +527,7 @@ func step_rally(dt: float) -> void:
 func finish_point(winner: int, call: String) -> void:
 	points[winner] += 1
 	owner_side = winner
-	last_call = call + ("  /  YOUR POINT" if winner == 0 else "  /  CPU POINT")
+	last_call = str({"NET":"触网","IN":"界内","OUT":"出界"}.get(call,call)) + (" · 你得分" if winner == 0 else " · 对手得分")
 	marker.visible = false
 	if (points[winner] >= 11 and points[winner]-points[1-winner] >= 2) or points[winner] >= 15:
 		state = "match"
@@ -458,19 +536,25 @@ func finish_point(winner: int, call: String) -> void:
 	cooldown = 1.6
 
 func refresh_hud() -> void:
-	score.text = "YOU   %02d : %02d   CPU" % points
-	shot_label.text = "%s [1/2/3]" % shot_names[shot]
-	speed_label.text = "%s %d km/h" % [["EASY","NORMAL","HARD"][difficulty],int(hit_speed)]
+	score.text = "你  %02d : %02d  对手" % points
+	speed_label.text = "%s · %d 公里/时" % [["简单","普通","困难"][difficulty],int(hit_speed)]
+	var ready := action_ready()
+	for i in range(3):
+		var l := hit_labels[i]
+		l.position = hit_center(i)-l.size*0.5
+		l.visible = i == 0 or state == "rally"
+		l.text = shot_names[i]
+		l.modulate = Color.WHITE if ready else Color("#a0a9ac")
 	match state:
 		"serve":
-			prompt.text = "Serve: tap the right button or press Space" if owner_side == 0 else "CPU serving"
-			touch_label.text = "SERVE" if owner_side == 0 else "SWING"
+			prompt.text = "点击发球，开始比赛" if owner_side == 0 else "对手准备发球"
+			touch_label.text = "发球" if owner_side == 0 else "等待"
 		"rally":
-			var ready := can_hit()
-			prompt.text = "HIT NOW" if ready else ("Move toward the landing marker" if owner_side == 1 else "")
-			touch_label.text = "HIT NOW" if ready else "SWING"
+			prompt.text = "可以击球！选择右侧球路" if ready else ("移动到落点附近，等待按钮亮起" if owner_side == 1 else "对手接球中")
 		"point":
 			prompt.text = last_call
+			touch_label.text = "等待"
 		"match":
-			prompt.text = "YOU WIN" if owner_side == 0 else "CPU WINS"
-			touch_label.text = "RESTART"
+			prompt.text = "你赢了！" if owner_side == 0 else "对手获胜"
+			touch_label.text = "再来一局"
+	ui.queue_redraw()

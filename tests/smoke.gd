@@ -25,8 +25,10 @@ func run() -> void:
 	await process_frame
 	game.set_physics_process(false)
 	check(game.state == "serve", "scene initializes in serve state")
-	check(game.camera.current, "first-person camera must be active")
+	check(game.camera.current, "third-person camera must be active")
+	check(game.camera.position.y > 5.0 and game.camera.position.z > game.player.position.z,"wide third-person camera")
 	var start: Vector3 = game.player.position
+	game.difficulty = 1
 	var down := InputEventScreenTouch.new()
 	down.index = 0
 	down.position = Vector2(120,550)
@@ -49,7 +51,15 @@ func run() -> void:
 		if game.owner_side == 1 or game.state != "rally":
 			break
 	check(game.state == "rally" and game.owner_side == 1, "CPU returns ordinary serve")
+	game.swing = 0
+	game.shuttle.position = Vector3(0,2,-3)
+	game.previous_shuttle = game.shuttle.position
+	check(not game.action_ready(),"out of range action disabled")
+	game.choose_hit(2)
+	check(game.owner_side == 1,"disabled button cannot swing")
 	game.shuttle.position = game.player.position + Vector3(0,1.5,-0.75)
+	game.previous_shuttle = game.shuttle.position
+	check(game.action_ready(),"in range action enabled")
 	game.swing = 0
 	game.hit()
 	check(game.owner_side == 0 and game.state == "rally", "reachable return reverses flight")
@@ -58,17 +68,17 @@ func run() -> void:
 	for i in range(35):
 		if game.state == "rally":
 			game.step_rally(1.0/60.0)
-	check(game.state == "point" and game.points[1] == 1 and game.last_call.begins_with("NET"), "net fault awards CPU a point")
+	check(game.state == "point" and game.points[1] == 1 and game.last_call.begins_with("触网"), "net fault awards CPU a point")
 	game.shuttle.position = Vector3(0,2.5,-3)
 	game.launch(1,Vector3(3.2,0.06,5),1.2,2.0)
 	for i in range(80):
 		if game.state == "rally":
 			game.step_rally(1.0/60.0)
-	check(game.state == "point" and game.points[0] == 1 and game.last_call.begins_with("OUT"), "out awards player a point")
+	check(game.state == "point" and game.points[0] == 1 and game.last_call.begins_with("出界"), "out awards player a point")
 	game.points = [10,0]
 	game.finish_point(0,"IN")
 	check(game.state == "match", "game ends at 11 with a two-point lead")
 	game.hit()
 	check(game.state == "serve" and game.points == [0,0], "restart clears score")
-	print("PASS: boot, first person, touch movement, serve, CPU rally, player return, net and out scoring, match, restart")
+	print("PASS: boot, third person, hit gating, touch movement, serve, CPU rally, player return, net and out scoring, match, restart")
 	quit()
