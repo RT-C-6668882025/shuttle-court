@@ -27,8 +27,15 @@ func run() -> void:
 	check(game.state == "serve", "scene initializes in serve state")
 	check(game.camera.current, "third-person camera must be active")
 	check(game.camera.position.y > 5.0 and game.camera.position.z > game.player.position.z,"wide third-person camera")
+	var rules = load("res://game_rules.gd")
+	for kind in range(8):
+		var plan: Vector3 = rules.shot_plan(kind,2.5,1.0,1.0,24,0)
+		check(plan.y < 0 and plan.z > 0,"all eight shots have legal plans")
+	check(not rules.match_won(21,20,21) and rules.match_won(30,29,21),"21 point deuce and cap")
 	var start: Vector3 = game.player.position
 	game.difficulty = 1
+	game.profile.match_target = 11
+	game.profile.shuttle_kind = 0
 	var down := InputEventScreenTouch.new()
 	down.index = 0
 	down.position = Vector2(120,550)
@@ -80,5 +87,9 @@ func run() -> void:
 	check(game.state == "match", "game ends at 11 with a two-point lead")
 	game.hit()
 	check(game.state == "serve" and game.points == [0,0], "restart clears score")
+	game.start_mode(2)
+	check(game.owner_side == 1 and game.mode == 2,"training starts with AI feed")
+	game.finish_point(0,"IN")
+	check(game.drill_count == 1 and game.owner_side == 1,"training repeats feed")
 	print("PASS: boot, third person, hit gating, touch movement, serve, CPU rally, player return, net and out scoring, match, restart")
 	quit()

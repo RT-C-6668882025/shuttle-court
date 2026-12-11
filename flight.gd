@@ -3,18 +3,20 @@ extends RefCounted
 const K := 0.105
 const KV := 0.85
 const G := 9.81
-static func launch_velocity(origin: Vector3, target: Vector3, seconds: float) -> Vector3:
+static func launch_velocity(origin: Vector3, target: Vector3, seconds: float,kind: int = 0) -> Vector3:
 	var t := maxf(seconds,0.15)
 	var d := Vector2(target.x-origin.x,target.z-origin.z)
-	var speed := (exp(minf(K*d.length(),7.0))-1.0)/(K*t)
+	var drag := K*(0.85 if kind == 1 else 1.0)
+	var speed := (exp(minf(drag*d.length(),7.0))-1.0)/(drag*t)
 	var h := d.normalized()*speed
 	var y := ((target.y-origin.y+G*t/KV)*KV/(1.0-exp(-KV*t)))-G/KV
 	return Vector3(h.x,y,h.y)
 
-static func advance(pos: Vector3, vel: Vector3, dt: float) -> Array[Vector3]:
+static func advance(pos: Vector3, vel: Vector3, dt: float,kind: int = 0) -> Array[Vector3]:
 	var h := Vector2(vel.x,vel.z)
-	var factor := 1.0+K*h.length()*dt
-	var offset := h.normalized()*log(factor)/K
+	var drag := K*(0.85 if kind == 1 else 1.0)
+	var factor := 1.0+drag*h.length()*dt
+	var offset := h.normalized()*log(factor)/drag
 	var decay := exp(-KV*dt)
 	var dy := (vel.y+G/KV)*(1.0-decay)/KV-G*dt/KV
 	var next_h := h/factor
