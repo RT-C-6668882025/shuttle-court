@@ -12,3 +12,7 @@ Android 优先的 Godot 3D 单打羽毛球原型。
 Godot 4 导入 project.godot；运行 tests/smoke.gd 无头测试。GitHub Actions 构建并签名 ARM64 Android APK。
 
 当前尚未使用专业动作捕捉和真实拍面碰撞模型，也未进行真机测试。调试签名每次生成，升级时可能需要卸载旧版。
+
+## 产品与开发计划
+
+[查看完整功能清单与版本路线图（ROADMAP.md）](ROADMAP.md)
