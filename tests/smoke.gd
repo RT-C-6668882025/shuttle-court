@@ -112,6 +112,16 @@ func run() -> void:
 		if game.state == "rally":
 			game.step_rally(1.0/60.0)
 	check(game.state == "point" and game.points[0] == 1 and game.last_call.begins_with("出界"), "out awards player a point")
+	check(is_equal_approx(game.shuttle.position.y,0.06),"terminal pose on floor")
+	game.shuttle.position = Vector3(0,2,-3)
+	game.launch(1,Vector3(game.SIDE,0.06,game.BACK),1.8,0)
+	game.dest = Vector3(4,0.06,8)
+	game.step_rally(2.0)
+	check(game.last_call.begins_with("界内") and game.shuttle.position.distance_to(Vector3(game.SIDE,0.06,game.BACK))<0.001,"actual corner landing scores despite stale aim and large timestep")
+	game.shuttle.position = Vector3(0,0.8,0.15)
+	game.launch(0,Vector3(0,0.06,-2),0.35,0)
+	game.step_rally(0.6)
+	check(game.last_call.begins_with("触网") and absf(game.shuttle.position.z)<0.001,"net contact precedes ground in same step")
 	game.points = [10,0]
 	game.finish_point(0,"IN")
 	check(game.state == "match", "game ends at 11 with a two-point lead")

@@ -843,22 +843,42 @@ func launch(side: int, target: Vector3, flight: float, hump: float) -> void:
 func step_rally(dt: float) -> void:
 	var old := shuttle.position
 	previous_shuttle = old
-	var step := minf(dt,maxf(0.0,duration-time))
-	time = minf(duration,time+dt)
-	var t := time/duration
+	var step := dt
 	var result := Flight.advance(old,velocity,step,profile.shuttle_kind)
 	var next := result[0]
+	var landed := next.y <= 0.06 and result[1].y <= 0
+	if landed:
+		step = Flight.crossing_time(old,velocity,step,profile.shuttle_kind,Vector3.AXIS_Y,0.06)
+		result = Flight.advance(old,velocity,step,profile.shuttle_kind)
+		next = result[0]
+		next.y = 0.06
+	var net_fault := false
+	if old.z*next.z <= 0 and absf(old.z-next.z) > 0.00001:
+		var net_time := Flight.crossing_time(old,velocity,step,profile.shuttle_kind,Vector3.AXIS_Z,0.0)
+		var net_sample := Flight.advance(old,velocity,net_time,profile.shuttle_kind)
+		var crossing := net_sample[0]
+		if crossing.y < NET+0.05 and absf(crossing.x) <= 3.13:
+			net_fault = true
+			step = net_time
+			result = net_sample
+			next = crossing
+			next.z = 0.0
+	time += step
+	var t := time/duration
 	velocity = result[1]
 	shuttle.position = next
 	trail.append(next)
 	if trail.size()>13:
 		trail.pop_front()
 	shuttle.basis = Flight.advance_attitude(shuttle.basis,velocity,step)
-	if old.z*next.z <= 0.0 and absf(old.z-next.z) > 0.00001:
-		var crossing := old.lerp(next,old.z/(old.z-next.z))
-		if crossing.y < NET+0.05 and absf(crossing.x) <= 3.13:
-			finish_point(1-owner_side,"NET")
-			return
+	if net_fault:
+		finish_point(1-owner_side,"NET")
+		return
+	if landed:
+		# Include line hits even with sub-millimetre solver rounding.
+		var in_bounds := absf(next.x) <= SIDE+0.0001 and absf(next.z) <= BACK+0.0001 and (next.z < 0 if owner_side == 0 else next.z > 0)
+		finish_point(owner_side if in_bounds else 1-owner_side, "IN" if in_bounds else "OUT")
+		return
 	if owner_side == 0:
 		var retreat := Vector3(clampf(dest.x,-2.5,2.5),0,clampf(dest.z-0.28,-6.35,-1.18))
 		ai.position = ai.position.move_toward(retreat,dt*float([3.8,4.0,5.3][difficulty]))
@@ -867,9 +887,6 @@ func step_rally(dt: float) -> void:
 			return
 	else:
 		ai.position = ai.position.move_toward(Vector3(0,0,-3.55),dt*2.0)
-	if time >= duration:
-		var in_bounds := absf(dest.x) <= SIDE and absf(dest.z) <= BACK and (dest.z < 0 if owner_side == 0 else dest.z > 0)
-		finish_point(owner_side if in_bounds else 1-owner_side, "IN" if in_bounds else "OUT")
 
 func finish_point(winner: int, call: String) -> void:
 	capture_frame()

@@ -42,3 +42,18 @@ static func advance_attitude(attitude: Basis, velocity: Vector3, dt: float) -> B
 	var aligned := attitude.rotated(axis,turn)
 	var spin := minf(speed*1.3,42.0)*dt
 	return aligned.rotated(aligned.y.normalized(),spin).orthonormalized()
+
+# Called only after the endpoint brackets a crossing. Height crossings use the
+# descending branch, including launches that initially rise from ground level.
+static func crossing_time(origin: Vector3, vel: Vector3, dt: float, kind: int, axis: int, level: float) -> float:
+	var low := 0.0
+	var high := dt
+	var increasing := axis == Vector3.AXIS_Z and vel.z > 0
+	for i in range(20):
+		var mid := (low+high)*0.5
+		var pos := advance(origin,vel,mid,kind)[0]
+		if (pos[axis] < level) == increasing:
+			low = mid
+		else:
+			high = mid
+	return high
