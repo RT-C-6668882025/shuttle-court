@@ -40,7 +40,11 @@ var stick := Vector2.ZERO
 var pitch := -0.07
 var last_call := ""
 var serve_x := 0.85
-var audio := AudioStreamPlayer.new()
+var tap_sound: AudioStreamWAV
+var smash_sound: AudioStreamWAV
+var shoe_audio := AudioStreamPlayer3D.new()
+var previous_move := Vector3.ZERO
+var shoe_delay := 0.0
 var velocity := Vector3.ZERO
 var previous_shuttle := Vector3.ZERO
 var swing_buffer := 0.0
@@ -599,7 +603,9 @@ func _physics_process(dt: float) -> void:
 	player_arm.rotation.z = -0.25+swing_arc*0.55
 	racket.position = Vector3(0,-0.40,-0.10)
 	racket.rotation = Vector3(-0.25-swing_arc*0.55,0,0.45)
-	var player_speed := player.position.distance_to(player_prev)/maxf(dt,0.001)
+	var movement := (player.position-player_prev)/maxf(dt,0.001)
+	update_shoes(movement,dt)
+	var player_speed := movement.length()
 	player_gait += player_speed*dt*5.5
 	for i in range(player_legs.size()):
 		player_legs[i].rotation.x = sin(player_gait+PI*i)*minf(player_speed*0.14,0.75)
@@ -630,29 +636,52 @@ func _physics_process(dt: float) -> void:
 	refresh_hud()
 
 func build_sound() -> void:
+	tap_sound = court_sound("tap",0.05)
+	smash_sound = court_sound("smash",0.14)
+	add_child(hit_audio)
+	shoe_audio.stream = court_sound("shoe",0.12)
+	shoe_audio.volume_db = -8.0
+	add_child(shoe_audio)
+
+func court_sound(kind: String, seconds: float) -> AudioStreamWAV:
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = 22050
+	var count := int(seconds*wav.mix_rate)
 	var data := PackedByteArray()
-	data.resize(2200)
-	for i in range(1100):
-		var t := i / 22050.0
-		var wave := (sin(t * TAU * 1210.0) + 0.32 * sin(t * TAU * 1930.0)) * exp(-100.0*t)
-		data.encode_s16(i * 2, int(wave * 12400))
+	data.resize(count*2)
+	var noise := RandomNumberGenerator.new()
+	noise.seed = 24
+	for i in range(count):
+		var t := float(i)/wav.mix_rate
+		var wave := (sin(t*TAU*1210.0)+0.32*sin(t*TAU*1930.0))*exp(-100.0*t)*0.37
+		if kind == "smash":
+			wave = (0.65*noise.randf_range(-1.0,1.0)*exp(-110*t)
+					+ 0.35*sin(TAU*(740*t-1200*t*t))*exp(-34*t))
+		elif kind == "shoe":
+			wave = sin(TAU*(1550*t+2300*t*t)+0.3*sin(TAU*105*t))*sin(PI*t/seconds)*0.42
+		data.encode_s16(i*2,roundi(clampf(wave,-1.0,1.0)*32767.0))
 	wav.data = data
-	audio.stream = wav
-	add_child(audio)
-	hit_audio.stream = wav
-	add_child(hit_audio)
+	return wav
 
-func play_hit(haptic: bool) -> void:
+func update_shoes(movement: Vector3, dt: float) -> void:
+	shoe_delay = maxf(0,shoe_delay-dt)
+	if shoe_delay == 0 and previous_move.length() > 2.8 and movement.dot(previous_move) < previous_move.length_squared()*0.45:
+		shoe_audio.position = player.position
+		shoe_audio.play()
+		shoe_delay = 0.25
+	previous_move = movement
+
+func play_hit(haptic: bool, smash: bool = false) -> void:
 	hit_audio.position = shuttle.position
-	hit_audio.pitch_scale = 1.4 if shot == 2 else 1.0
+	hit_audio.stream = smash_sound if smash else tap_sound
 	hit_audio.play()
 	if haptic and OS.has_feature("android"):
-		Input.vibrate_handheld(20)
+		Input.vibrate_handheld(30 if smash else 20)
 
 func reset_point() -> void:
+	previous_move = Vector3.ZERO
+	shoe_delay = 0.0
 	state = "serve"
 	frames.clear()
 	trail.clear()
@@ -717,7 +746,7 @@ func player_return() -> void:
 	var plan := Rules.shot_plan(shot,shuttle.position.y,power,aim_bias*2.35,profile.tension,profile.racket_kind)
 	last_quality = Rules.contact_quality(shuttle.position-player.position,1.95)
 	stamina = maxf(0,stamina-(7.0 if shot == 2 else 3.0))
-	play_hit(true)
+	play_hit(true,shot == 2)
 	launch(0,Vector3(plan.x,0.06,plan.y),plan.z/lerpf(0.91,1.0,last_quality),2.12)
 	player_hit_count += 1
 	profile.record_hit(hit_speed,shot)

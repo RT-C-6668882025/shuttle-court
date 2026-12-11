@@ -130,6 +130,16 @@ func run() -> void:
 	check(game.stats_panel.visible and game.stats_panel.text.contains("杀球    2 次    85.5"),"menu renders stroke statistics")
 	game.pointer_menu(Vector2.ZERO)
 	check(not game.stats_open and game.menu_open,"statistics returns to menu")
+	game.play_hit(true,true)
+	check(game.hit_audio.stream == game.smash_sound and game.smash_sound.data.size() > game.tap_sound.data.size(),"smash uses its own sound")
+	game.play_hit(false)
+	check(game.hit_audio.stream == game.tap_sound,"ordinary CPU contact after smash uses tap")
+	game.update_shoes(Vector3.RIGHT*4,0.016)
+	game.update_shoes(Vector3.LEFT*4,0.016)
+	check(game.shoe_delay > 0 and game.shoe_audio.position == game.player.position,"direction reversal triggers positional squeak")
+	game.reset_point()
+	game.update_shoes(Vector3.ZERO,0.016)
+	check(game.shoe_delay == 0,"point reset produces no braking sound")
 	if failed:
 		quit(1)
 		return
