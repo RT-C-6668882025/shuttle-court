@@ -26,3 +26,19 @@ static func swept_distance(a: Vector3,b: Vector3,center: Vector3) -> float:
 	var delta := b-a
 	var t := clampf((center-a).dot(delta)/maxf(delta.length_squared(),0.000001),0.0,1.0)
 	return (a+delta*t).distance_to(center)
+
+# Local +Y points from the cork toward the skirt. Preserve roll between ticks.
+static func advance_attitude(attitude: Basis, velocity: Vector3, dt: float) -> Basis:
+	var speed := velocity.length()
+	if speed < 0.001 or dt <= 0.0:
+		return attitude
+	var tail := attitude.y.normalized()
+	var desired := -velocity/speed
+	var axis := tail.cross(desired)
+	var angle := atan2(axis.length(),clampf(tail.dot(desired),-1,1))
+	# On an exactly reversed hit the cross product has no preferred axis.
+	axis = axis.normalized() if axis.length_squared() > 1e-12 else attitude.x.normalized()
+	var turn := angle*(1.0-exp(-18.0*dt))
+	var aligned := attitude.rotated(axis,turn)
+	var spin := minf(speed*1.3,42.0)*dt
+	return aligned.rotated(aligned.y.normalized(),spin).orthonormalized()

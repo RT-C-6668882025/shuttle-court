@@ -824,9 +824,7 @@ func step_rally(dt: float) -> void:
 	trail.append(next)
 	if trail.size()>13:
 		trail.pop_front()
-	if next.distance_squared_to(old) > 0.000001:
-		var aligned := Basis(Quaternion(Vector3.UP,(old-next).normalized()))
-		shuttle.basis = shuttle.basis.slerp(aligned,clampf(dt*22.0,0,1)).orthonormalized()
+	shuttle.basis = Flight.advance_attitude(shuttle.basis,velocity,step)
 	if old.z*next.z <= 0.0 and absf(old.z-next.z) > 0.00001:
 		var crossing := old.lerp(next,old.z/(old.z-next.z))
 		if crossing.y < NET+0.05 and absf(crossing.x) <= 3.13:

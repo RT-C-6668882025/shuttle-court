@@ -22,6 +22,17 @@ func run() -> void:
 		vel = sample[1]
 	check(pos.distance_to(target)<0.02,"drag solver reaches target")
 	check(flight.swept_distance(Vector3(-2,0,0),Vector3(2,0,0),Vector3.ZERO)<0.001,"swept contact")
+	var spin_velocity := Vector3.DOWN*12
+	var spun: Basis = flight.advance_attitude(Basis.IDENTITY,spin_velocity,0.05)
+	check(spun.y.is_equal_approx(Vector3.UP) and spun.x.distance_to(Vector3.RIGHT)>0.1,"axial spin with stable tail")
+	var reversed: Basis = flight.advance_attitude(Basis.IDENTITY,-spin_velocity,1.0/60)
+	check(reversed.y.y < 1 and reversed.y.y > 0,"reverse hit begins a gradual flip")
+	for i in range(60):
+		reversed = flight.advance_attitude(reversed,-spin_velocity,1.0/60)
+	check(reversed.y.dot(Vector3.DOWN)>0.9999 and absf(reversed.determinant()-1)<0.0001,"flip converges without scale drift")
+	check(flight.advance_attitude(spun,Vector3.ZERO,0.1) == spun,"stationary shuttle retains attitude")
+	var half_step: Basis = flight.advance_attitude(Basis.IDENTITY,spin_velocity,0.025)
+	check(flight.advance_attitude(half_step,spin_velocity,0.025).is_equal_approx(spun),"aligned spin is independent of step subdivision")
 	var game = load("res://Court.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
