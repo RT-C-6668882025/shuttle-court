@@ -110,6 +110,26 @@ func run() -> void:
 	check(game.owner_side == 1 and game.mode == 2,"training starts with AI feed")
 	game.finish_point(0,"IN")
 	check(game.drill_count == 1 and game.owner_side == 1,"training repeats feed")
+	var sample_profile = load("res://player_profile.gd").new()
+	var sample_path := "user://smoke-shot-profile-%d.cfg" % OS.get_process_id()
+	var legacy := ConfigFile.new()
+	legacy.set_value("career","hits",9)
+	legacy.save(sample_path)
+	sample_profile.load_data(sample_path)
+	check(sample_profile.hits == 9 and sample_profile.shot_counts[2] == 0,"legacy totals preserved")
+	sample_profile.record_hit(85.5,2)
+	sample_profile.record_hit(72,2)
+	sample_profile.save_data(sample_path)
+	var restored = load("res://player_profile.gd").new()
+	restored.load_data(sample_path)
+	check(restored.shot_counts[2] == 2 and restored.shot_counts[1] == 0 and restored.shot_peaks[2] == 85.5,"per-shot count and peak survive reload")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(sample_path))
+	game.menu_open = true
+	game.profile = restored
+	game.menu_action(15)
+	check(game.stats_panel.visible and game.stats_panel.text.contains("杀球    2 次    85.5"),"menu renders stroke statistics")
+	game.pointer_menu(Vector2.ZERO)
+	check(not game.stats_open and game.menu_open,"statistics returns to menu")
 	if failed:
 		quit(1)
 		return

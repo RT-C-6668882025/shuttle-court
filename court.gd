@@ -59,6 +59,7 @@ var player_arm: Node3D
 var player_prev := Vector3.ZERO
 var player_gait := 0.0
 var hit_labels: Array[Label] = []
+var play_only_labels: Array[Label] = []
 var aim_bias := 0.0
 var chinese_font := SystemFont.new()
 var hint_label: Label
@@ -89,7 +90,9 @@ var replay_index := 0.0
 var replay_saved: Array[Vector3] = []
 var trail: Array[Vector3] = []
 var hit_audio := AudioStreamPlayer3D.new()
-var config_count := 15
+var config_count := 16
+var stats_open := false
+var stats_panel: Label
 
 func _ready() -> void:
 	profile.load_data()
@@ -271,6 +274,7 @@ func build_hud() -> void:
 	move.text = "移动"
 	var bank_label := label(17,Control.PRESET_BOTTOM_RIGHT,Vector2(215,38),Vector2(-25,-272))
 	bank_label.text = "切换球路 / TAB"
+	play_only_labels.assign([move,bank_label])
 	for i in range(4):
 		var l := label(24,Control.PRESET_TOP_LEFT,Vector2(140,78),Vector2.ZERO)
 		hit_labels.append(l)
@@ -312,6 +316,7 @@ func hit_center(i: int) -> Vector2:
 	return Vector2(ui.size.x-85-float(i%2)*112.0,ui.size.y-82-floorf(float(i)/2.0)*112.0)
 
 func build_menu() -> void:
+	stats_panel = label(24,Control.PRESET_TOP_LEFT,Vector2.ZERO,Vector2.ZERO)
 	menu_title = label(30,Control.PRESET_TOP_LEFT,Vector2(650,52),Vector2.ZERO)
 	menu_summary = label(19,Control.PRESET_TOP_LEFT,Vector2(850,50),Vector2.ZERO)
 	for i in range(config_count):
@@ -320,20 +325,28 @@ func build_menu() -> void:
 
 func menu_rect(i: int) -> Rect2:
 	var w := minf(250.0,(ui.size.x-110.0)/3.0)
-	var h := minf(67.0,(ui.size.y-160.0)/5.0)
+	var h := minf(67.0,(ui.size.y-160.0)/6.0)
 	return Rect2(Vector2(ui.size.x*0.5-1.5*w+float(i%3)*w,112.0+floorf(float(i)/3.0)*h),Vector2(w-9,h-8))
 
 func update_menu() -> void:
-	menu_title.visible = menu_open
-	menu_summary.visible = menu_open
+	stats_panel.visible = menu_open and stats_open
+	if stats_panel.visible:
+		var rows := PackedStringArray(["个人技术分析", "回球次数  ·  最高初速（公里/时）"])
+		for i in range(Rules.NAMES.size()):
+			rows.append("%s    %d 次    %.1f" % [Rules.NAMES[i],profile.shot_counts[i],profile.shot_peaks[i]])
+		rows.append("点任意位置返回")
+		stats_panel.text = "\n".join(rows)
+		stats_panel.size = ui.size
+	menu_title.visible = menu_open and not stats_open
+	menu_summary.visible = menu_title.visible
 	menu_title.position = Vector2(ui.size.x*0.5-325,12)
 	menu_summary.position = Vector2(ui.size.x*0.5-425,61)
 	menu_title.text = "羽毛球对决 · 玩法与设置"
 	menu_summary.text = "胜 %d / 负 %d · 经验 %d · 击球 %d · 最快 %d 公里/时" % [profile.wins,profile.losses,profile.xp,profile.hits,int(profile.top_speed)]
-	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[profile.ai_style],"上回合慢动作","力度：%d%%" % int(power*100),"返回球场"]
+	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[profile.ai_style],"上回合慢动作","力度：%d%%" % int(power*100),"返回球场","个人技术分析"]
 	for i in range(config_count):
 		var l := menu_labels[i]
-		l.visible = menu_open
+		l.visible = menu_title.visible
 		var rect := menu_rect(i)
 		l.position = rect.position
 		l.size = rect.size
@@ -367,6 +380,8 @@ func menu_action(i: int) -> void:
 		power = 0.8 if power >= 1.19 else power+0.2
 	elif i == 14:
 		menu_open = false
+	elif i == 15:
+		stats_open = true
 	profile.save_data()
 	update_menu()
 	refresh_hud()
@@ -431,6 +446,8 @@ func draw_pad() -> void:
 	var s := ui.size
 	if menu_open:
 		ui.draw_rect(Rect2(Vector2.ZERO,s),Color("#14232f"))
+		if stats_open:
+			return
 		for i in range(config_count):
 			ui.draw_rect(menu_rect(i),Color("#2b4657"))
 		return
@@ -464,6 +481,10 @@ func draw_pad() -> void:
 
 func pointer_menu(p: Vector2) -> bool:
 	if menu_open:
+		if stats_open:
+			stats_open = false
+			refresh_hud()
+			return true
 		for i in range(config_count):
 			if menu_rect(i).has_point(p):
 				menu_action(i)
@@ -499,7 +520,8 @@ func _input(e: InputEvent) -> void:
 		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_ESCAPE:
-			menu_open = not menu_open
+			menu_open = stats_open or not menu_open
+			stats_open = false
 			stick = Vector2.ZERO
 			move_id = -1
 			update_menu()
@@ -698,7 +720,7 @@ func player_return() -> void:
 	play_hit(true)
 	launch(0,Vector3(plan.x,0.06,plan.y),plan.z/lerpf(0.91,1.0,last_quality),2.12)
 	player_hit_count += 1
-	profile.record_hit(hit_speed)
+	profile.record_hit(hit_speed,shot)
 	fastest = maxf(fastest,hit_speed)
 	if mode != 3 or shot == 2:
 		training_good += 1
@@ -837,6 +859,8 @@ func refresh_hud() -> void:
 		prompt.text = "锦标赛冠军！" if tournament_round >= 2 else "晋级下一轮"
 	for l in hit_labels:
 		l.visible = l.visible and not menu_open and not replay_on
+	for l in play_only_labels:
+		l.visible = not menu_open and not replay_on
 	for l in [score,prompt,shot_label,speed_label,hint_label]:
 		l.visible = not menu_open
 	update_menu()

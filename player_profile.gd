@@ -1,5 +1,7 @@
 extends RefCounted
 const PATH := "user://player_profile.cfg"
+var shot_counts := PackedInt32Array([0,0,0,0,0,0,0,0])
+var shot_peaks := PackedFloat32Array([0,0,0,0,0,0,0,0])
 var wins := 0
 var losses := 0
 var xp := 0
@@ -11,10 +13,13 @@ var shuttle_kind := 0
 var outfit := 0
 var match_target := 11
 var ai_style := 0
-func load_data() -> void:
+func load_data(path: String = PATH) -> void:
 	var c := ConfigFile.new()
-	if c.load(PATH) != OK:
+	if c.load(path) != OK:
 		return
+	for i in range(shot_counts.size()):
+		shot_counts[i] = maxi(0,int(c.get_value("shot_counts",str(i),0)))
+		shot_peaks[i] = maxf(0,float(c.get_value("shot_peaks",str(i),0.0)))
 	wins = maxi(0,int(c.get_value("career","wins",0)))
 	losses = maxi(0,int(c.get_value("career","losses",0)))
 	xp = maxi(0,int(c.get_value("career","xp",0)))
@@ -26,8 +31,11 @@ func load_data() -> void:
 	outfit = clampi(int(c.get_value("equipment","outfit",0)),0,2)
 	match_target = 21 if int(c.get_value("settings","target",11)) == 21 else 11
 	ai_style = clampi(int(c.get_value("settings","style",0)),0,2)
-func save_data() -> void:
+func save_data(path: String = PATH) -> void:
 	var c := ConfigFile.new()
+	for i in range(shot_counts.size()):
+		c.set_value("shot_counts",str(i),shot_counts[i])
+		c.set_value("shot_peaks",str(i),shot_peaks[i])
 	c.set_value("career","wins",wins)
 	c.set_value("career","losses",losses)
 	c.set_value("career","xp",xp)
@@ -39,8 +47,10 @@ func save_data() -> void:
 	c.set_value("equipment","outfit",outfit)
 	c.set_value("settings","target",match_target)
 	c.set_value("settings","style",ai_style)
-	c.save(PATH)
-func record_hit(speed: float) -> void:
+	c.save(path)
+func record_hit(speed: float, kind: int) -> void:
+	shot_counts[kind] += 1
+	shot_peaks[kind] = maxf(shot_peaks[kind],speed)
 	hits += 1
 	top_speed = maxf(top_speed,speed)
 func record_match(won: bool) -> void:
