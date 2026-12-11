@@ -27,3 +27,23 @@ static func ai_target(p: Vector3,style: int,difficulty: int,turn: int) -> Vector
 		z = 6.1
 		x *= 0.72
 	return Vector2(x,z)
+
+# Shot indices use NAMES. Low contact calls for a lift even for attacking AI.
+static func ai_stroke(contact: Vector3, receiver: Vector3, style: int, difficulty: int) -> int:
+	if contact.y < 1.25:
+		return 4
+	if difficulty == 0 or style == 2:
+		return 0
+	if contact.y >= 1.8 and style == 1:
+		return 2
+	if receiver.z > 4.5:
+		return 1
+	return 3 if contact.y >= 1.55 else 0
+
+static func recovery_base(landing: Vector3, style: int) -> Vector3:
+	var depth := -3.55 + clampf((3.8-landing.z)*0.2,-0.5,0.5)
+	if style == 1:
+		depth += 0.4
+	elif style == 2:
+		depth -= 0.4
+	return Vector3(clampf(landing.x*0.35,-0.85,0.85),0,depth)

@@ -212,6 +212,21 @@ func run() -> void:
 	game.start_replay()
 	game.pointer_menu(Vector2.ZERO)
 	check(not game.replay_on and not game.menu_open and is_equal_approx(game.player_arm.rotation.x,-0.25),"touch exits replay without advancing play")
+	game.start_mode(0)
+	game.difficulty = 1
+	game.profile.ai_style = 1
+	game.shuttle.position = Vector3(0,1.9,-3.2)
+	game.player.position = Vector3(1,0,5)
+	game.hit_ai(false)
+	check(game.hit_audio.stream == game.smash_sound and game.duration < 1.0 and game.dest.x < 0,"attacker smashes high contact away from receiver")
+	var base: Vector3 = rules.recovery_base(game.predicted_landing,1)
+	var before: Vector3 = game.ai.position
+	game.step_rally(0.1)
+	check(game.ai.position.distance_to(base) < before.distance_to(base),"AI recovers toward expected reply")
+	game.shuttle.position.y = 0.8
+	game.hit_ai(false)
+	check(game.hit_audio.stream == game.tap_sound and game.dest.z >= 5.9 and game.duration > 1.8,"low contact produces a deep lift")
+	check(rules.recovery_base(Vector3(2,0,2),1).z > rules.recovery_base(Vector3(-2,0,6),2).z,"attacking short placement recovers farther forward")
 	if failed:
 		quit(1)
 		return

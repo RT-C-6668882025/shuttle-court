@@ -802,28 +802,23 @@ func player_return() -> void:
 
 func hit_ai(serving: bool) -> void:
 	ai_swing = 1.0
-	play_hit(false)
-	var x := clampf(player.position.x + randf_range(-1.75,1.75),-2.43,2.43)
-	var z := clampf(player.position.z + randf_range(0.4,1.4),2.15,6.2)
-	if difficulty == 0 and not serving:
-		x = clampf(player.position.x+randf_range(-0.85,0.85),-2.35,2.35)
-		z = clampf(player.position.z+randf_range(-0.5,0.75),2.15,6.2)
-	if difficulty == 2 and not serving:
-		x = -2.25 if player.position.x > 0.0 else 2.25
-		z = 5.9 if player.position.z < 3.8 else 2.1
-	var tactic := Rules.ai_target(player.position,profile.ai_style,difficulty,rally_hits)
-	x = tactic.x
-	z = tactic.y
+	var target := Vector2(serve_x*1.55,4.7)
+	var flight := float([2.12,1.74,1.48][difficulty])
+	var stroke := 0
 	if serving:
-		x = serve_x*1.55
-		z = 4.7
 		if mode == 2:
-			x = randf_range(-2.0,2.0)
-			z = randf_range(2.5,6.0)
+			target = Vector2(randf_range(-2.0,2.0),randf_range(2.5,6.0))
 		elif mode == 3:
-			x = player.position.x
-			z = clampf(player.position.z+0.25,2.5,6.1)
-	launch(1,Vector3(x,0.06,z),[2.12,1.74,1.48][difficulty],2.25)
+			target = Vector2(player.position.x,clampf(player.position.z+0.25,2.5,6.1))
+	else:
+		target = Rules.ai_target(player.position,profile.ai_style,difficulty,rally_hits)
+		stroke = Rules.ai_stroke(shuttle.position,player.position,profile.ai_style,difficulty)
+		if difficulty > 0:
+			var plan := Rules.shot_plan(stroke,shuttle.position.y,1.0,target.x,24,0)
+			target.y = -plan.y
+			flight = plan.z
+	play_hit(false,stroke == 2)
+	launch(1,Vector3(target.x,0.06,target.y),flight,2.25)
 
 func launch(side: int, target: Vector3, flight: float, hump: float) -> void:
 	state = "rally"
@@ -887,7 +882,7 @@ func step_rally(dt: float) -> void:
 			hit_ai(false)
 			return
 	else:
-		ai.position = ai.position.move_toward(Vector3(0,0,-3.55),dt*2.0)
+		ai.position = ai.position.move_toward(Rules.recovery_base(predicted_landing,profile.ai_style),dt*2.0)
 
 func finish_point(winner: int, call: String) -> void:
 	capture_frame()
