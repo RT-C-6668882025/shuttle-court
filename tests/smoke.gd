@@ -3,10 +3,12 @@ extends SceneTree
 func _initialize() -> void:
 	call_deferred("run")
 
+var failed := false
+
 func check(ok: bool, message: String) -> void:
 	if not ok:
 		push_error(message)
-		quit(1)
+		failed = true
 
 func run() -> void:
 	var flight = load("res://flight.gd")
@@ -51,9 +53,26 @@ func run() -> void:
 	game._input(down)
 	check(game.stick == Vector2.ZERO, "touch release recenters stick")
 	game.player.position = start
+	for server_score in [0,1]:
+		game.points = [server_score,0]
+		game.owner_side = 0
+		game.reset_point()
+		game.refresh_hud()
+		check(game.hit_labels[1].visible and game.hit_labels[1].text == "短发球","short serve selectable")
+		var tap := InputEventScreenTouch.new()
+		tap.pressed = true
+		tap.position = game.hit_center(1)
+		game._input(tap)
+		check(game.state == "rally" and game.dest.z < -1.98 and game.dest.z > -2.5 and game.dest.x * game.serve_x < 0,"short serve targets diagonal forecourt")
+		while game.shuttle.position.z > 0 and game.state == "rally":
+			game.step_rally(1.0/60.0)
+		check(game.state == "rally","short serve clears net")
+	game.points = [0,0]
+	game.reset_point()
 	game.hit()
+	check(game.dest.z < -5.5,"long serve targets backcourt")
 	check(game.state == "rally" and game.owner_side == 0, "player serve starts a rally")
-	for i in range(100):
+	for i in range(125):
 		game.step_rally(1.0/60.0)
 		if game.owner_side == 1 or game.state != "rally":
 			break
@@ -91,5 +110,8 @@ func run() -> void:
 	check(game.owner_side == 1 and game.mode == 2,"training starts with AI feed")
 	game.finish_point(0,"IN")
 	check(game.drill_count == 1 and game.owner_side == 1,"training repeats feed")
+	if failed:
+		quit(1)
+		return
 	print("PASS: boot, third person, hit gating, touch movement, serve, CPU rally, player return, net and out scoring, match, restart")
 	quit()

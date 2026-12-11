@@ -416,13 +416,16 @@ func tick_replay(dt: float) -> void:
 func action_ready() -> bool:
 	return not menu_open and not replay_on and (state == "match" or (swing <= 0.25 and ((state == "serve" and owner_side == 0) or can_hit())))
 
+func hit_button_visible(i: int) -> bool:
+	return i == 0 or state == "rally" or (i == 1 and state == "serve" and owner_side == 0)
+
 func choose_hit(i: int) -> void:
 	if not action_ready():
 		return
-	if i > 0 and state != "rally":
+	if not hit_button_visible(i):
 		return
 	shot = (i+shot_bank*4) if state == "rally" else 0
-	hit()
+	hit(state == "serve" and i == 1)
 
 func draw_pad() -> void:
 	var s := ui.size
@@ -444,7 +447,7 @@ func draw_pad() -> void:
 	if move_id >= 0:
 		ui.draw_circle(stick_origin+stick*47,17,Color(0.82,0.94,0.62,0.65))
 	for i in range(4):
-		if i > 0 and state != "rally":
+		if not hit_button_visible(i):
 			continue
 		var c := hit_center(i)
 		var enabled := action_ready()
@@ -514,7 +517,7 @@ func _input(e: InputEvent) -> void:
 				difficulty = (difficulty+1)%3
 				return
 			for i in range(4):
-				if e.position.distance_to(hit_center(i)) < 58.0 and (i == 0 or state == "rally"):
+				if e.position.distance_to(hit_center(i)) < 58.0 and hit_button_visible(i):
 					choose_hit(i)
 					return
 			if e.position.x < ui.size.x*0.62 and move_id < 0:
@@ -529,7 +532,7 @@ func _input(e: InputEvent) -> void:
 		ui.queue_redraw()
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		for i in range(4):
-			if e.position.distance_to(hit_center(i)) < 58.0 and (i == 0 or state == "rally"):
+			if e.position.distance_to(hit_center(i)) < 58.0 and hit_button_visible(i):
 				choose_hit(i)
 				return
 	elif e is InputEventKey and e.pressed and not e.echo:
@@ -539,6 +542,8 @@ func _input(e: InputEvent) -> void:
 			choose_hit(1)
 		elif e.keycode == KEY_3:
 			choose_hit(2)
+		elif e.keycode == KEY_4:
+			choose_hit(3)
 		elif e.keycode == KEY_F2:
 			difficulty = (difficulty+1)%3
 
@@ -658,7 +663,7 @@ func can_hit() -> bool:
 		return true
 	return Flight.swept_distance(prev,p,Vector3(0,1.60,0)) <= reach*0.76
 
-func hit() -> void:
+func hit(short_serve: bool = false) -> void:
 	if not action_ready():
 		return
 	if state == "match":
@@ -678,7 +683,9 @@ func hit() -> void:
 	if state == "serve" and owner_side == 0:
 		shuttle.position = player.position+Vector3(0,1.18,-0.5)
 		play_hit(true)
-		launch(0,Vector3(-serve_x*1.6,0.06,-4.5),1.57,2.10)
+		var depth := -2.15 if short_serve else -5.75
+		var flight_time := 1.22 if short_serve else 1.8
+		launch(0,Vector3(-serve_x*1.6,0.06,depth),flight_time,2.10)
 	elif can_hit():
 		player_return()
 	refresh_hud()
@@ -806,13 +813,14 @@ func refresh_hud() -> void:
 	for i in range(4):
 		var l := hit_labels[i]
 		l.position = hit_center(i)-l.size*0.5
-		l.visible = i == 0 or state == "rally"
+		l.visible = hit_button_visible(i)
 		l.text = shot_names[i+shot_bank*4]
 		l.modulate = Color.WHITE if ready else Color("#a0a9ac")
 	match state:
 		"serve":
-			prompt.text = "点击发球，开始比赛" if owner_side == 0 else "对手准备发球"
-			touch_label.text = "发球" if owner_side == 0 else "等待"
+			prompt.text = "选择高远发球或短发球" if owner_side == 0 else "对手准备发球"
+			touch_label.text = "高远发球" if owner_side == 0 else "等待"
+			hit_labels[1].text = "短发球"
 		"rally":
 			prompt.text = "可以击球！选择右侧球路" if ready else ("移动到落点附近，等待按钮亮起" if owner_side == 1 else "对手接球中")
 		"point":
