@@ -140,6 +140,27 @@ func run() -> void:
 	game.reset_point()
 	game.update_shoes(Vector3.ZERO,0.016)
 	check(game.shoe_delay == 0,"point reset produces no braking sound")
+	game.menu_open = false
+	game.start_mode(0)
+	game.hit()
+	var aim_target := Vector3(-1.3,0,-5.3)
+	var target_pixel: Vector2 = game.camera.unproject_position(aim_target)
+	var aim_press := InputEventScreenTouch.new()
+	aim_press.pressed = true
+	aim_press.position = target_pixel
+	game._input(aim_press)
+	check(game.target_selected and game.selected_target.distance_to(aim_target+Vector3.UP*0.06) < 0.01,"tap selects actual far-court position")
+	game.stick = Vector2.RIGHT
+	game.move_ctl(0.1)
+	game.owner_side = 1
+	game.swing = 0
+	game.shuttle.position = game.player.position+Vector3(0,1.75,-0.5)
+	game.choose_hit(0)
+	check(game.dest.distance_to(aim_target+Vector3.UP*0.06) < 0.01 and not game.target_selected,"movement preserves placement until return")
+	check(not game.pointer_menu(game.camera.unproject_position(Vector3(3.3,0,-4))),"out-of-court tap rejected")
+	game.pointer_menu(target_pixel)
+	game.reset_point()
+	check(not game.target_selected,"point reset clears placement")
 	if failed:
 		quit(1)
 		return

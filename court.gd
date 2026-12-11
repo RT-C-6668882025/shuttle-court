@@ -65,6 +65,8 @@ var player_gait := 0.0
 var hit_labels: Array[Label] = []
 var play_only_labels: Array[Label] = []
 var aim_bias := 0.0
+var target_selected := false
+var selected_target := Vector3.ZERO
 var chinese_font := SystemFont.new()
 var hint_label: Label
 var camera_initialized := false
@@ -474,6 +476,11 @@ func draw_pad() -> void:
 		var enabled := action_ready()
 		ui.draw_circle(c,48,Color("#188453") if enabled else Color(0.07,0.10,0.13,0.64))
 		ui.draw_arc(c,48,0,TAU,48,LIME if enabled else Color("#62747d"),3)
+	if target_selected and state == "rally" and not replay_on and not camera.is_position_behind(selected_target):
+		var spot := camera.unproject_position(selected_target)
+		ui.draw_arc(spot,9,0,TAU,20,Color("#71e6ff"),2)
+		ui.draw_line(spot-Vector2(5,0),spot+Vector2(5,0),Color.WHITE,1)
+		ui.draw_line(spot-Vector2(0,5),spot+Vector2(0,5),Color.WHITE,1)
 	# Screen-space ring keeps the shuttle visible even at a distance.
 	if state == "rally" or state == "serve":
 		if not camera.is_position_behind(shuttle.global_position):
@@ -505,17 +512,23 @@ func pointer_menu(p: Vector2) -> bool:
 		shot_bank = 1-shot_bank
 		refresh_hud()
 		return true
-	# Tap opponent court to aim left/right, independently of the camera.
-	if p.x > ui.size.x*0.28 and p.x < ui.size.x*0.72 and p.y > 125 and p.y < ui.size.y*0.54:
-		var ray := camera.project_ray_normal(p)
-		var origin := camera.project_ray_origin(p)
-		if absf(ray.y)>0.01:
-			var k := -origin.y/ray.y
-			var floor_pos := origin+ray*k
-			if k > 0 and floor_pos.z < 0:
-				aim_bias = clampf(floor_pos.x/2.35,-1,1)
-				return true
-	return replay_on
+	if replay_on:
+		return true
+	if state != "rally" or p.y < 75:
+		return false
+	for i in range(4):
+		if p.distance_to(hit_center(i)) < 58:
+			return false
+	var floor_hit = Plane(Vector3.UP,0).intersects_ray(camera.project_ray_origin(p),camera.project_ray_normal(p))
+	if floor_hit == null:
+		return false
+	var target: Vector3 = floor_hit
+	if absf(target.x) > SIDE or target.z >= 0 or target.z < -BACK:
+		return false
+	selected_target = Vector3(target.x,0.06,target.z)
+	target_selected = true
+	ui.queue_redraw()
+	return true
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch and e.pressed and pointer_menu(e.position):
@@ -680,6 +693,7 @@ func play_hit(haptic: bool, smash: bool = false) -> void:
 		Input.vibrate_handheld(30 if smash else 20)
 
 func reset_point() -> void:
+	target_selected = false
 	previous_move = Vector3.ZERO
 	shoe_delay = 0.0
 	state = "serve"
@@ -747,7 +761,9 @@ func player_return() -> void:
 	last_quality = Rules.contact_quality(shuttle.position-player.position,1.95)
 	stamina = maxf(0,stamina-(7.0 if shot == 2 else 3.0))
 	play_hit(true,shot == 2)
-	launch(0,Vector3(plan.x,0.06,plan.y),plan.z/lerpf(0.91,1.0,last_quality),2.12)
+	var target := selected_target if target_selected else Vector3(plan.x,0.06,plan.y)
+	target_selected = false
+	launch(0,target,plan.z/lerpf(0.91,1.0,last_quality),2.12)
 	player_hit_count += 1
 	profile.record_hit(hit_speed,shot)
 	fastest = maxf(fastest,hit_speed)
