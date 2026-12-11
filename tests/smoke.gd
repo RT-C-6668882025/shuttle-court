@@ -82,11 +82,12 @@ func run() -> void:
 		game.owner_side = 0
 		game.reset_point()
 		game.refresh_hud()
-		check(game.hit_labels[1].visible and game.hit_labels[1].text == "短发球","short serve selectable")
+		check(game.hit_labels[1].visible and game.hit_labels[1].text == "反手短发","short serve selectable")
 		var tap := InputEventScreenTouch.new()
 		tap.pressed = true
 		tap.position = game.hit_center(1)
 		game._input(tap)
+		check(game.backhand and game.player_arm.rotation.z < 0,"short serve shows backhand at contact")
 		check(game.state == "rally" and game.dest.z < -1.98 and game.dest.z > -2.5 and game.dest.x * game.serve_x < 0,"short serve targets diagonal forecourt")
 		while game.shuttle.position.z > 0 and game.state == "rally":
 			game.step_rally(1.0/60.0)
@@ -94,6 +95,7 @@ func run() -> void:
 	game.points = [0,0]
 	game.reset_point()
 	game.hit()
+	check(not game.backhand and game.player_arm.rotation.z > 0,"deep serve shows forehand at contact")
 	check(game.dest.z < -5.5,"long serve targets backcourt")
 	check(game.state == "rally" and game.owner_side == 0, "player serve starts a rally")
 	game.dest = Vector3(8,0.06,-10)
@@ -227,6 +229,16 @@ func run() -> void:
 	game.hit_ai(false)
 	check(game.hit_audio.stream == game.tap_sound and game.dest.z >= 5.9 and game.duration > 1.8,"low contact produces a deep lift")
 	check(rules.recovery_base(Vector3(2,0,2),1).z > rules.recovery_base(Vector3(-2,0,6),2).z,"attacking short placement recovers farther forward")
+	for side in [-1,1]:
+		game.state = "rally"
+		game.owner_side = 1
+		game.swing = 0.0
+		game.shuttle.position = game.player.position+Vector3(side*0.6,1.5,-0.2)
+		game.choose_hit(0)
+		check(game.owner_side == 0 and game.backhand == (side < 0),"reachable side selects stroke hand")
+		check(game.racket.rotation.y*side < 0,"racket face turns with stroke hand")
+	game.reset_point()
+	check(not game.backhand and is_equal_approx(game.player_arm.rotation.z,-0.25),"reset restores neutral shoulder")
 	if failed:
 		quit(1)
 		return

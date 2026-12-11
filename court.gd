@@ -60,6 +60,7 @@ var ai_arm: Node3D
 var gait := 0.0
 var ai_prev := Vector3.ZERO
 var player_legs: Array[Node3D] = []
+var backhand := false
 var player_arm: Node3D
 var player_prev := Vector3.ZERO
 var player_gait := 0.0
@@ -628,6 +629,14 @@ func move_ctl(dt: float) -> void:
 	player.position.x = clampf(player.position.x,-3.65,3.65)
 	player.position.z = clampf(player.position.z,0.6,7.1)
 
+func pose_player_swing() -> void:
+	# The physics hit has already happened. Start at contact, then recover.
+	var extension := sin(swing*PI*0.5)
+	var side := -1.0 if backhand else 1.0
+	player_arm.rotation = Vector3(-0.4-extension*1.25,side*extension*0.55,-0.25+side*extension*1.1)
+	racket.position = Vector3(0,-0.40,-0.10)
+	racket.rotation = Vector3(-0.25-extension*0.55,-side*extension*0.8,0.45-side*extension*0.35)
+
 func _physics_process(dt: float) -> void:
 	if menu_open:
 		return
@@ -640,11 +649,7 @@ func _physics_process(dt: float) -> void:
 	swing_buffer = maxf(0.0,swing_buffer-dt)
 	swing = maxf(0.0,swing-dt*3.8)
 	ai_swing = maxf(0.0,ai_swing-dt*3.4)
-	var swing_arc := sin(swing*PI)
-	player_arm.rotation.x = -0.4-swing_arc*1.65
-	player_arm.rotation.z = -0.25+swing_arc*0.55
-	racket.position = Vector3(0,-0.40,-0.10)
-	racket.rotation = Vector3(-0.25-swing_arc*0.55,0,0.45)
+	pose_player_swing()
 	var movement := (player.position-player_prev)/maxf(dt,0.001)
 	update_shoes(movement,dt)
 	var player_speed := movement.length()
@@ -735,6 +740,8 @@ func reset_point() -> void:
 	player.rotation.y = 0.0
 	aim_bias = 0.0
 	swing = 0.0
+	backhand = false
+	pose_player_swing()
 	player_prev = player.position
 	ai.position = Vector3(-serve_x,0,-3.6)
 	shuttle.position = (player.position if owner_side == 0 else ai.position) + Vector3(0,1.23,-0.6 if owner_side == 0 else 0.6)
@@ -776,7 +783,9 @@ func hit(short_serve: bool = false) -> void:
 		return
 	swing = 1.0
 	if state == "serve" and owner_side == 0:
-		shuttle.position = player.position+Vector3(0,1.18,-0.5)
+		backhand = short_serve
+		pose_player_swing()
+		shuttle.position = player.position+Vector3(-0.18 if backhand else 0.28,1.18,-0.5)
 		play_hit(true)
 		var depth := -2.15 if short_serve else -5.75
 		var flight_time := 1.22 if short_serve else 1.8
@@ -786,6 +795,8 @@ func hit(short_serve: bool = false) -> void:
 	refresh_hud()
 
 func player_return() -> void:
+	backhand = player.to_local(shuttle.global_position).x < 0
+	pose_player_swing()
 	swing_buffer = 0.0
 	var plan := Rules.shot_plan(shot,shuttle.position.y,power,aim_bias*2.35,profile.tension,profile.racket_kind)
 	last_quality = Rules.contact_quality(shuttle.position-player.position,1.95)
@@ -929,8 +940,8 @@ func refresh_hud() -> void:
 	match state:
 		"serve":
 			prompt.text = "选择高远发球或短发球" if owner_side == 0 else "对手准备发球"
-			touch_label.text = "高远发球" if owner_side == 0 else "等待"
-			hit_labels[1].text = "短发球"
+			touch_label.text = "正手高远" if owner_side == 0 else "等待"
+			hit_labels[1].text = "反手短发"
 		"rally":
 			prompt.text = "可以击球！选择右侧球路" if ready else ("移动到落点附近，等待按钮亮起" if owner_side == 1 else "对手接球中")
 		"point":
