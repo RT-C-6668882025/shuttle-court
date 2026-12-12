@@ -604,6 +604,26 @@ func run() -> void:
 	game.velocity = Vector3.DOWN
 	game.move_ctl(0.01)
 	check(is_zero_approx(game.player.position.y),"exhausted player stays grounded")
+	game.start_mode(0)
+	game.menu_action(20)
+	check(game.profile.recovery_assist and game.menu_labels[20].text == "辅助回位：开","menu enables recovery assist")
+	game.player.position = Vector3(-2,0,6)
+	game.state = "rally"
+	game.owner_side = 1
+	game.shuttle.position = game.player.position+Vector3(0,1.8,-0.3)
+	game.choose_hit(0)
+	var recovery_start: Vector3 = game.player.position
+	game.move_ctl(0.1)
+	check(game.player.position.x > recovery_start.x and game.player.position.z < recovery_start.z,"return from rear corner moves player toward base")
+	game.stick = Vector2.LEFT
+	game.move_ctl(0.1)
+	game.stick = Vector2.ZERO
+	var manual_position: Vector3 = game.player.position
+	game.move_ctl(0.1)
+	check(game.player.position.is_equal_approx(manual_position),"manual movement cancels assist until next return")
+	game.start_mode(2)
+	game.launch(0,Vector3(1,0.06,-5),1.5,2.0)
+	check(not game.recovering,"multifeed training retains manual footwork")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:
