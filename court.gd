@@ -97,7 +97,6 @@ var hint_label: Label
 var camera_initialized := false
 var profile := Profile.new()
 var mode := 0
-var first_person := false
 var shot_bank := 0
 var power_label: Label
 var power := 1.0
@@ -219,7 +218,7 @@ func apply_outfit() -> void:
 		torso.material_override.albedo_color = [Color("#53aef0"),Color("#ef6a68"),Color("#ead569")][profile.outfit]
 
 func update_camera(dt: float) -> void:
-	if first_person:
+	if profile.first_person:
 		camera.position = player.position+Vector3(0,1.67,-0.20)
 		camera.look_at(Vector3(clampf(shuttle.position.x,-2.4,2.4),clampf(shuttle.position.y,1.0,3.7),minf(shuttle.position.z,player.position.z-1.0)),Vector3.UP)
 		camera.fov = 95.0
@@ -449,7 +448,7 @@ func update_menu() -> void:
 	menu_summary.position = Vector2(ui.size.x*0.5-425,61)
 	menu_title.text = "羽毛球对决 · 玩法与设置"
 	menu_summary.text = "冠军 %d · 胜 %d / 负 %d · 经验 %d · 击球 %d · 最快 %d 公里/时" % [profile.titles,profile.wins,profile.losses,profile.xp,profile.hits,int(profile.top_speed)]
-	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[opponent_style],"上回合慢动作","力度：%d%%" % roundi(power*100),"返回球场","个人技术分析","胜制："+("净胜两分" if profile.win_by_two else "先到目标分"),"多球喂球："+("四角循环" if four_corner_feeds else "随机"),"击球震动："+("开" if profile.vibration_enabled else "关")]
+	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if profile.first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[opponent_style],"上回合慢动作","力度：%d%%" % roundi(power*100),"返回球场","个人技术分析","胜制："+("净胜两分" if profile.win_by_two else "先到目标分"),"多球喂球："+("四角循环" if four_corner_feeds else "随机"),"击球震动："+("开" if profile.vibration_enabled else "关")]
 	for i in range(config_count):
 		var l := menu_labels[i]
 		l.visible = menu_title.visible
@@ -462,7 +461,7 @@ func menu_action(i: int) -> void:
 	if i <= 4:
 		start_mode(i)
 	elif i == 5:
-		first_person = not first_person
+		profile.first_person = not profile.first_person
 		update_camera(0.0)
 	elif i == 6:
 		profile.racket_kind = (profile.racket_kind+1)%3

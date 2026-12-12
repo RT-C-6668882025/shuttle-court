@@ -219,7 +219,12 @@ func run() -> void:
 	check(not game.replay_on and is_equal_approx(game.player_arm.rotation.x,-0.25) and game.shuttle.rotation.is_zero_approx(),"playback restores live pose")
 	for first_person_view in [true,false]:
 		game.menu_action(5)
-		check(game.first_person == first_person_view,"settings switch camera mode immediately")
+		check(game.profile.first_person == first_person_view,"settings switch camera mode immediately")
+		var reopened = load("res://Court.tscn").instantiate()
+		root.add_child(reopened)
+		check(reopened.profile.first_person == first_person_view,"camera preference survives scene restart")
+		check(is_equal_approx(reopened.camera.fov,95.0 if first_person_view else 79.0),"restored view uses selected field of view on its first frame")
+		reopened.free()
 		game.player.position.x = -2.0
 		game.update_camera(0.1)
 		var live_view: Transform3D = game.camera.transform
