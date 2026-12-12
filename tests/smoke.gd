@@ -282,6 +282,27 @@ func run() -> void:
 	check(game.tournament_round == 0 and game.profile.titles == starting_titles+1,"elimination restarts without awarding a title")
 	game.start_mode(0)
 	check(game.match_difficulty == 2 and game.opponent_style == 1,"singles keeps preferred settings")
+	game.start_mode(0)
+	game.player.position = Vector3(0,0,3)
+	game.shuttle.position = Vector3(2.1,1.0,3)
+	game.launch(1,Vector3(2.4,0.06,4),0.5,0)
+	game.velocity.y = -1
+	game.stick = Vector2.LEFT
+	game.move_ctl(0.01)
+	check(game.lunge_time == 0,"moving away from low ball cannot lunge")
+	game.stick = Vector2.RIGHT
+	game.stamina = 7
+	game.move_ctl(0.01)
+	check(game.lunge_time == 0,"exhausted player cannot lunge")
+	game.stamina = 100
+	var start_x: float = game.player.position.x
+	game._physics_process(0.04)
+	check(game.player.position.x-start_x > 0.3 and game.stamina < 93 and game.lunge_time > 0,"low-ball approach extends step and spends stamina")
+	check(game.player_legs[1].rotation.z > 0,"leading leg extends toward low ball")
+	game.move_ctl(0.04)
+	check(game.stamina > 90,"lunge charges once during recovery")
+	game.reset_point()
+	check(game.lunge_time == 0 and game.lunge_cooldown == 0 and game.player_legs[1].rotation.is_zero_approx(),"new point clears lunge pose")
 	if failed:
 		quit(1)
 		return

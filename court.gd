@@ -64,6 +64,9 @@ var backhand := false
 var player_arm: Node3D
 var player_prev := Vector3.ZERO
 var player_gait := 0.0
+var lunge_time := 0.0
+var lunge_cooldown := 0.0
+var lunge_direction := Vector2.ZERO
 var hit_labels: Array[Label] = []
 var play_only_labels: Array[Label] = []
 var aim_bias := 0.0
@@ -643,7 +646,17 @@ func move_ctl(dt: float) -> void:
 		aim_bias = v.x
 	var speed := (5.75 if profile.racket_kind == 2 else 5.4)*lerpf(0.72,1.0,stamina/100.0)
 	stamina = clampf(stamina+dt*(8.0 if v.length()<0.1 else -4.0*v.length()),0.0,100.0)
-	player.position += Vector3(v.x,0,v.y)*dt*speed
+	lunge_cooldown = maxf(0,lunge_cooldown-dt)
+	var to_ball := Vector2(shuttle.position.x-player.position.x,shuttle.position.z-player.position.z)
+	if state == "rally" and owner_side == 1 and lunge_cooldown == 0 and stamina >= 12.0:
+		if shuttle.position.z > 0.3 and shuttle.position.y < 1.3 and velocity.y < 0 and to_ball.length() > 1.05 and to_ball.length() < 2.7 and v.dot(to_ball.normalized()) > 0.75:
+			lunge_direction = to_ball.normalized()
+			lunge_time = 0.16
+			lunge_cooldown = 0.75
+			stamina -= 8.0
+	var extra_step := lunge_direction*minf(dt,lunge_time)*3.0
+	lunge_time = maxf(0,lunge_time-dt)
+	player.position += Vector3(v.x*dt*speed+extra_step.x,0,v.y*dt*speed+extra_step.y)
 	player.position.x = clampf(player.position.x,-3.65,3.65)
 	player.position.z = clampf(player.position.z,0.6,7.1)
 
@@ -673,7 +686,11 @@ func _physics_process(dt: float) -> void:
 	var player_speed := movement.length()
 	player_gait += player_speed*dt*5.5
 	for i in range(player_legs.size()):
-		player_legs[i].rotation.x = sin(player_gait+PI*i)*minf(player_speed*0.14,0.75)
+		var leg := player_legs[i]
+		var lead := i == (1 if lunge_direction.x >= 0 else 0)
+		var reach := sin(PI*lunge_time/0.16) if lead else 0.0
+		leg.rotation.x = sin(player_gait+PI*i)*minf(player_speed*0.14,0.75)+reach*lunge_direction.y*0.55
+		leg.rotation.z = reach*lunge_direction.x*0.55
 	player_prev = player.position
 	ai_racket.position = Vector3(0.32,1.05,-0.12+sin(ai_swing*PI)*0.3)
 	ai_racket.rotation.z = 0.22-sin(ai_swing*PI)*1.1
@@ -745,6 +762,11 @@ func play_hit(haptic: bool, smash: bool = false) -> void:
 		Input.vibrate_handheld(30 if smash else 20)
 
 func reset_point() -> void:
+	lunge_time = 0
+	lunge_cooldown = 0
+	lunge_direction = Vector2.ZERO
+	for leg in player_legs:
+		leg.rotation = Vector3.ZERO
 	target_selected = false
 	previous_move = Vector3.ZERO
 	shoe_delay = 0.0
