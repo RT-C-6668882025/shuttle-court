@@ -450,6 +450,21 @@ func run() -> void:
 			game.reset_point()
 			check(game.player.position.is_equal_approx(Vector3(-1.35,0,4.5)),"between feeds player must recover from previous position")
 	check(game.state == "match" and game.drill_count == 20 and game.training_good == 0,"five complete four-corner cycles finish one set")
+	var lamps: Array[Node] = game.find_children("*","SpotLight3D",true,false)
+	var shadow_lamps := 0
+	for lamp in lamps:
+		check(lamp.get_parent().material_override.emission_enabled,"court lamp has a visible luminous fixture")
+		if lamp.shadow_enabled:
+			shadow_lamps += 1
+	check(lamps.size() == 2 and shadow_lamps == 1,"two court lamps share one shadow-casting light budget")
+	for x in [-3.05,0.0,3.05]:
+		for z in [-game.BACK,0.0,game.BACK]:
+			var illuminated := false
+			for lamp in lamps:
+				var ray: Vector3 = Vector3(x,0,z)-lamp.global_position
+				if ray.length() < lamp.spot_range and ray.angle_to(-lamp.global_basis.z) < deg_to_rad(lamp.spot_angle):
+					illuminated = true
+			check(illuminated,"court corners, net and baselines lie inside a lamp cone")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:

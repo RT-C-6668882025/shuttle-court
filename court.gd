@@ -257,11 +257,6 @@ func build_racket(parent: Node3D, near_cam: bool) -> void:
 		box(parent, Vector3(0.275*sqrt(1.0-pow(y/0.19,2)), 0.005, 0.006), Vector3(0, 0.41+y, 0), WHITE)
 
 func arena() -> void:
-	var light := DirectionalLight3D.new()
-	add_child(light)
-	light.rotation_degrees = Vector3(-57, -22, 0)
-	light.light_energy = 1.2
-	light.shadow_enabled = true
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR
@@ -291,7 +286,24 @@ func arena() -> void:
 		box(self, Vector3(19,6.5,0.20), Vector3(0,3.25,z), NAVY)
 	for x in range(-8,9,2):
 		box(self, Vector3(1.25,0.12,0.07), Vector3(x,3.6,-11.65), LIME)
-		box(self,Vector3(1.5,0.10,0.6),Vector3(x,5.7,-6),WHITE)
+	# Light each half from a visible overhead fixture. Only the main lamp
+	# renders a shadow map on the mobile compatibility renderer.
+	for end in [-1,1]:
+		var fixture := box(self,Vector3(1.8,0.12,0.55),Vector3(end*1.25,7.8,end*4.3),WHITE)
+		var diffuser := fixture.material_override as StandardMaterial3D
+		diffuser.emission_enabled = true
+		diffuser.emission = Color("#f7f2de")
+		var lamp := SpotLight3D.new()
+		fixture.add_child(lamp)
+		lamp.position.y = -0.09
+		lamp.look_at(Vector3(0,0,end*3.15),Vector3.UP)
+		lamp.spot_range = 15.0
+		lamp.spot_angle = 54.0
+		lamp.spot_attenuation = 0.7
+		lamp.light_color = Color("#fff3df")
+		lamp.light_energy = 2.2
+		lamp.spot_angle_attenuation = 0.65
+		lamp.shadow_enabled = end == -1
 	for side in [-1,1]:
 		for row in range(3):
 			box(self,Vector3(1.4,0.32,15.2),Vector3(side*(4.7+row*1.25),0.25+row*0.43,0),Color("#324555"))
