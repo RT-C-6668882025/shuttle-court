@@ -86,6 +86,8 @@ var player_prev := Vector3.ZERO
 var player_gait := 0.0
 const JUMP_DURATION := 0.54
 const JUMP_HEIGHT := 0.52
+const SPLIT_STEP_DURATION := 0.18
+var split_step_time := 0.0
 var jump_time := 0.0
 var jumped_this_return := false
 var lunge_time := 0.0
@@ -853,6 +855,10 @@ func pose_player_swing() -> void:
 	racket.rotation = Vector3(-0.25-extension*0.55,-side*extension*0.8,0.45-side*extension*0.35)
 
 func pose_player_steps(movement: Vector3, dt: float) -> void:
+	if state != "rally" or jump_time > 0.0 or lunge_time > 0.0:
+		split_step_time = 0.0
+	split_step_time = maxf(0.0,split_step_time-dt)
+	var split := sin(PI*split_step_time/SPLIT_STEP_DURATION)
 	var speed := movement.length()
 	player_gait = fmod(player_gait+speed*dt*5.5,TAU)
 	var lateral := absf(movement.x) > absf(movement.z) and absf(movement.x) > 0.1
@@ -871,7 +877,7 @@ func pose_player_steps(movement: Vector3, dt: float) -> void:
 		var lead := i == (1 if lunge_direction.x >= 0 else 0)
 		var reach := sin(PI*lunge_time/0.16) if lead else 0.0
 		leg.rotation.x = lift+reach*lunge_direction.y*0.55
-		leg.rotation.z = side_angle+reach*lunge_direction.x*0.55
+		leg.rotation.z = side_angle+reach*lunge_direction.x*0.55+split*signf(leg.position.x)*0.22
 
 func _physics_process(dt: float) -> void:
 	if menu_open:
@@ -968,6 +974,7 @@ func play_hit(haptic: bool, smash: bool = false) -> void:
 		Input.vibrate_handheld(30 if smash else 20)
 
 func reset_point() -> void:
+	split_step_time = 0.0
 	recovering = false
 	player_return_kind = -1
 	brush_rate = 0.0
@@ -1100,6 +1107,7 @@ func launch(side: int, target: Vector3, flight: float, hump: float, smash: bool 
 	player_return_kind = -1
 	brush_rate = 0.0
 	jumped_this_return = false
+	split_step_time = SPLIT_STEP_DURATION if side == 1 and not serving and jump_time <= 0.0 and lunge_time <= 0.0 else 0.0
 	recovering = profile.recovery_assist and side == 0 and not serving and mode in [0,4]
 	service_in_flight = serving and mode in [0,4]
 	state = "rally"

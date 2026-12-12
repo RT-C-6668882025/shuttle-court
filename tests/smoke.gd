@@ -624,6 +624,17 @@ func run() -> void:
 	game.start_mode(2)
 	game.launch(0,Vector3(1,0.06,-5),1.5,2.0)
 	check(not game.recovering,"multifeed training retains manual footwork")
+	game.start_mode(0)
+	game.player.position = Vector3(1,0,4)
+	game.shuttle.position = Vector3(0,1.8,-3)
+	game.hit_ai(false)
+	game._physics_process(game.SPLIT_STEP_DURATION*0.5)
+	check(game.player_legs[0].rotation.z < -0.2 and game.player_legs[1].rotation.z > 0.2,"receiver opens both feet on opponent contact")
+	check(game.player.position.is_equal_approx(Vector3(1,0,4)),"split step preserves receiver position without input")
+	game._physics_process(game.SPLIT_STEP_DURATION*0.5)
+	check(game.player_legs[0].rotation.is_zero_approx() and game.player_legs[1].rotation.is_zero_approx(),"stationary receiver returns to ready stance")
+	game.hit_ai(true)
+	check(is_zero_approx(game.split_step_time),"serve does not trigger return footwork")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:
