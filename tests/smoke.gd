@@ -350,6 +350,30 @@ func run() -> void:
 	game.points[0] = game.profile.match_target-1
 	game.finish_point(0,"IN")
 	check(game.state == "match" and game.crowd_audio.playing,"audience cheers winning point")
+	game.start_mode(0)
+	game.profile.xp = 99
+	check(game.profile.athlete_level == 1,"sub-threshold XP preserves starting attributes")
+	game.profile.record_match(false)
+	var progressed = load("res://player_profile.gd").new()
+	progressed.load_data()
+	check(progressed.xp == 124 and progressed.athlete_level == 2,"match XP updates athlete level across reload")
+	game.profile = progressed
+	game.profile.racket_kind = 0
+	game.stick = Vector2.RIGHT
+	game.stamina = 100.0
+	var start_pos: float = game.player.position.x
+	game.move_ctl(0.1)
+	check(is_equal_approx(game.player.position.x-start_pos,0.546),"athlete speed applies in normal movement")
+	game.stick = Vector2.ZERO
+	game.stamina = 50.0
+	game.move_ctl(1.0)
+	check(is_equal_approx(game.stamina,58.25),"athlete recovery applies while resting")
+	game.menu_open = true
+	game.stats_open = true
+	game.update_menu()
+	check(game.stats_panel.text.contains("运动员等级 2") and game.stats_panel.text.contains("8.25/秒"),"profile displays current attributes")
+	game.profile.xp = 100000
+	check(game.profile.athlete_level == 10 and is_equal_approx(game.profile.movement_bonus,0.54),"career attribute growth capped")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:

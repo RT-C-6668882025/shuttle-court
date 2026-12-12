@@ -14,6 +14,19 @@ var shuttle_kind := 0
 var outfit := 0
 var match_target := 11
 var ai_style := 0
+# Derive attributes from lifetime match XP, including existing saves.
+var athlete_level: int:
+	get:
+		return 1+clampi(floori(xp/100.0),0,9)
+
+var movement_bonus: float:
+	get:
+		return (athlete_level-1)*0.06
+
+var recovery_rate: float:
+	get:
+		return 8.0+(athlete_level-1)*0.25
+
 func load_data(path: String = PATH) -> void:
 	var c := ConfigFile.new()
 	if c.load(path) != OK:

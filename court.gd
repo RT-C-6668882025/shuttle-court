@@ -393,7 +393,7 @@ func menu_rect(i: int) -> Rect2:
 func update_menu() -> void:
 	stats_panel.visible = menu_open and stats_open
 	if stats_panel.visible:
-		var rows := PackedStringArray(["个人技术分析", "回球次数  ·  最高初速（公里/时）"])
+		var rows := PackedStringArray(["运动员等级 %d　移动加成 +%.2f 米/秒　体力恢复 %.2f/秒" % [profile.athlete_level,profile.movement_bonus,profile.recovery_rate], "回球次数  ·  最高初速（公里/时）"])
 		for i in range(Rules.NAMES.size()):
 			rows.append("%s    %d 次    %.1f" % [Rules.NAMES[i],profile.shot_counts[i],profile.shot_peaks[i]])
 		rows.append("点任意位置返回")
@@ -692,8 +692,9 @@ func move_ctl(dt: float) -> void:
 	v = v.limit_length()
 	if absf(v.x)>0.15:
 		aim_bias = v.x
-	var speed := (5.75 if profile.racket_kind == 2 else 5.4)*lerpf(0.72,1.0,stamina/100.0)
-	stamina = clampf(stamina+dt*(8.0 if v.length()<0.1 else -4.0*v.length()),0.0,100.0)
+	var base_speed := 5.75 if profile.racket_kind == 2 else 5.4
+	var speed := (base_speed+profile.movement_bonus)*lerpf(0.72,1.0,stamina/100.0)
+	stamina = clampf(stamina+dt*(profile.recovery_rate if v.length()<0.1 else -4.0*v.length()),0.0,100.0)
 	lunge_cooldown = maxf(0,lunge_cooldown-dt)
 	var to_ball := Vector2(shuttle.position.x-player.position.x,shuttle.position.z-player.position.z)
 	if state == "rally" and owner_side == 1 and lunge_cooldown == 0 and stamina >= 12.0:
