@@ -221,6 +221,7 @@ func run() -> void:
 	game.player.position = Vector3(1,0,5)
 	game.hit_ai(false)
 	check(game.hit_audio.stream == game.smash_sound and game.duration < 1.0 and game.dest.x < 0,"attacker smashes high contact away from receiver")
+	check(game.smash_in_flight and game.trail.size() == 1,"AI smash starts new visual trail at contact")
 	var base: Vector3 = rules.recovery_base(game.predicted_landing,1)
 	var before: Vector3 = game.ai.position
 	game.step_rally(0.1)
@@ -319,6 +320,17 @@ func run() -> void:
 		check(left_shoe.global_position.x > right_shoe.global_position.x and absf(left_shoe.global_position.z-right_shoe.global_position.z)>0.2,"long lateral chase crosses feet with depth clearance")
 	game.pose_player_steps(Vector3.ZERO,0.1)
 	check(game.player_legs[0].rotation.is_zero_approx() and game.player_legs[1].rotation.is_zero_approx(),"stopped feet return to neutral")
+	game.start_mode(0)
+	game.state = "rally"
+	game.owner_side = 1
+	game.shuttle.position = game.player.position+Vector3(0.4,2.6,-0.5)
+	game.choose_hit(2)
+	check(game.smash_in_flight and game.trail[0] == game.from,"player smash starts trail at contact")
+	var launch_intensity: float = game.smash_trail_intensity()
+	game.step_rally(0.1)
+	check(game.smash_trail_intensity() < launch_intensity and game.trail.size() == 2,"smash trail responds to deceleration")
+	game.hit_ai(true)
+	check(not game.smash_in_flight and game.smash_trail_intensity() == 0 and game.trail.size() == 1,"ordinary stroke clears smash feedback")
 	if failed:
 		quit(1)
 		return

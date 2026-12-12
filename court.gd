@@ -112,6 +112,7 @@ var marker_was_visible := false
 var replay_on := false
 var replay_index := 0.0
 var replay_saved: Array[Transform3D] = []
+var smash_in_flight := false
 var trail: Array[Vector3] = []
 var hit_audio := AudioStreamPlayer3D.new()
 var config_count := 16
@@ -501,11 +502,19 @@ func draw_pad() -> void:
 			corners.append(camera.unproject_position(floor_point))
 		if corners.size() == 4:
 			ui.draw_colored_polygon(corners,Color(0.3,0.85,1,0.30))
-	for i in range(1,trail.size()):
-		var a := trail[i-1]
-		var b := trail[i]
-		if not camera.is_position_behind(a) and not camera.is_position_behind(b):
-			ui.draw_line(camera.unproject_position(a),camera.unproject_position(b),Color(0.95,0.9,0.45,float(i)/float(trail.size())*0.7),2.0)
+	if state == "rally":
+		var intensity := smash_trail_intensity()
+		var tint := Color("#efe673").lerp(Color("#ff782d"),intensity)
+		for i in range(1,trail.size()):
+			var a := trail[i-1]
+			var b := trail[i]
+			if not camera.is_position_behind(a) and not camera.is_position_behind(b):
+				var weight := float(i)/float(trail.size())
+				tint.a = weight*0.8
+				ui.draw_line(camera.unproject_position(a),camera.unproject_position(b),tint,2.0+3.0*intensity*weight)
+		if smash_in_flight and time < 0.15 and not camera.is_position_behind(from):
+			var progress := time/0.15
+			ui.draw_arc(camera.unproject_position(from),6.0+progress*14.0,0,TAU,24,Color(1,0.76,0.36,1.0-progress),2.0)
 	ui.draw_rect(Rect2(Vector2(s.x-265,8),Vector2(245,48)),Color(0.08,0.15,0.20,0.8))
 	ui.draw_rect(Rect2(Vector2(s.x-240,s.y-310),Vector2(215,38)),Color(0.08,0.15,0.20,0.8))
 	var center := Vector2(117,s.y-79)
@@ -776,6 +785,7 @@ func play_hit(haptic: bool, smash: bool = false) -> void:
 		Input.vibrate_handheld(30 if smash else 20)
 
 func reset_point() -> void:
+	smash_in_flight = false
 	lunge_time = 0
 	lunge_cooldown = 0
 	lunge_direction = Vector2.ZERO
@@ -857,7 +867,7 @@ func player_return() -> void:
 	play_hit(true,shot == 2)
 	var target := selected_target if target_selected else Vector3(plan.x,0.06,plan.y)
 	target_selected = false
-	launch(0,target,plan.z/lerpf(0.91,1.0,last_quality),2.12)
+	launch(0,target,plan.z/lerpf(0.91,1.0,last_quality),2.12,shot == 2)
 	player_hit_count += 1
 	profile.record_hit(hit_speed,shot)
 	fastest = maxf(fastest,hit_speed)
@@ -882,14 +892,20 @@ func hit_ai(serving: bool) -> void:
 			target.y = -plan.y
 			flight = plan.z
 	play_hit(false,stroke == 2)
-	launch(1,Vector3(target.x,0.06,target.y),flight,2.25)
+	launch(1,Vector3(target.x,0.06,target.y),flight,2.25,stroke == 2)
 
-func launch(side: int, target: Vector3, flight: float, hump: float) -> void:
+func smash_trail_intensity() -> float:
+	return clampf(velocity.length()/24.0,0.0,1.0) if smash_in_flight else 0.0
+
+func launch(side: int, target: Vector3, flight: float, hump: float, smash: bool = false) -> void:
 	state = "rally"
 	rally_hits += 1
 	longest_rally = maxi(longest_rally,rally_hits)
 	owner_side = side
 	from = shuttle.position
+	smash_in_flight = smash
+	trail.clear()
+	trail.append(from)
 	dest = target
 	time = 0.0
 	duration = flight
