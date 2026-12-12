@@ -88,7 +88,15 @@ var rally_hits := 0
 var longest_rally := 0
 var fastest := 0.0
 var drill_count := 0
+const ROUND_NAMES := ["八强赛","半决赛","决赛"]
+const ROUND_STYLES := [0,2,1]
 var tournament_round := 0
+var match_difficulty: int:
+	get:
+		return tournament_round if mode == 4 else difficulty
+var opponent_style: int:
+	get:
+		return ROUND_STYLES[tournament_round] if mode == 4 else profile.ai_style
 var training_good := 0
 var last_quality := 1.0
 const REPLAY_LIMIT := 1200
@@ -358,8 +366,8 @@ func update_menu() -> void:
 	menu_title.position = Vector2(ui.size.x*0.5-325,12)
 	menu_summary.position = Vector2(ui.size.x*0.5-425,61)
 	menu_title.text = "羽毛球对决 · 玩法与设置"
-	menu_summary.text = "胜 %d / 负 %d · 经验 %d · 击球 %d · 最快 %d 公里/时" % [profile.wins,profile.losses,profile.xp,profile.hits,int(profile.top_speed)]
-	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[profile.ai_style],"上回合慢动作","力度：%d%%" % int(power*100),"返回球场","个人技术分析"]
+	menu_summary.text = "冠军 %d · 胜 %d / 负 %d · 经验 %d · 击球 %d · 最快 %d 公里/时" % [profile.titles,profile.wins,profile.losses,profile.xp,profile.hits,int(profile.top_speed)]
+	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[opponent_style],"上回合慢动作","力度：%d%%" % int(power*100),"返回球场","个人技术分析"]
 	for i in range(config_count):
 		var l := menu_labels[i]
 		l.visible = menu_title.visible
@@ -387,7 +395,7 @@ func menu_action(i: int) -> void:
 		points = [0,0]
 		owner_side = 0
 		reset_point()
-	elif i == 11:
+	elif i == 11 and mode != 4:
 		profile.ai_style = (profile.ai_style+1)%3
 	elif i == 12:
 		menu_open = false
@@ -592,7 +600,7 @@ func _input(e: InputEvent) -> void:
 		return
 	if e is InputEventScreenTouch:
 		if e.pressed:
-			if e.position.x < 230 and e.position.y < 70:
+			if mode != 4 and e.position.x < 230 and e.position.y < 70:
 				difficulty = (difficulty+1)%3
 				return
 			for i in range(4):
@@ -623,7 +631,7 @@ func _input(e: InputEvent) -> void:
 			choose_hit(2)
 		elif e.keycode == KEY_4:
 			choose_hit(3)
-		elif e.keycode == KEY_F2:
+		elif e.keycode == KEY_F2 and mode != 4:
 			difficulty = (difficulty+1)%3
 
 func move_ctl(dt: float) -> void:
@@ -767,7 +775,7 @@ func reset_point() -> void:
 func can_hit() -> bool:
 	if state != "rally" or owner_side != 1 or shuttle.position.z < 0.30:
 		return false
-	var reach := float([1.95,1.55,1.20][difficulty])
+	var reach := float([1.95,1.55,1.20][match_difficulty])
 	var p := shuttle.position-player.position
 	var prev := previous_shuttle-player.position
 	var d := Vector2(p.x,p.z).length()
@@ -781,7 +789,6 @@ func hit(short_serve: bool = false) -> void:
 	if state == "match":
 		if mode == 4 and owner_side == 0 and tournament_round < 2:
 			tournament_round += 1
-			difficulty = mini(2,tournament_round)
 		else:
 			tournament_round = 0
 		points = [0,0]
@@ -824,7 +831,7 @@ func player_return() -> void:
 func hit_ai(serving: bool) -> void:
 	ai_swing = 1.0
 	var target := Vector2(serve_x*1.55,4.7)
-	var flight := float([2.12,1.74,1.48][difficulty])
+	var flight := float([2.12,1.74,1.48][match_difficulty])
 	var stroke := 0
 	if serving:
 		if mode == 2:
@@ -832,9 +839,9 @@ func hit_ai(serving: bool) -> void:
 		elif mode == 3:
 			target = Vector2(player.position.x,clampf(player.position.z+0.25,2.5,6.1))
 	else:
-		target = Rules.ai_target(player.position,profile.ai_style,difficulty,rally_hits)
-		stroke = Rules.ai_stroke(shuttle.position,player.position,profile.ai_style,difficulty)
-		if difficulty > 0:
+		target = Rules.ai_target(player.position,opponent_style,match_difficulty,rally_hits)
+		stroke = Rules.ai_stroke(shuttle.position,player.position,opponent_style,match_difficulty)
+		if match_difficulty > 0:
 			var plan := Rules.shot_plan(stroke,shuttle.position.y,1.0,target.x,24,0)
 			target.y = -plan.y
 			flight = plan.z
@@ -900,12 +907,12 @@ func step_rally(dt: float) -> void:
 		if mode in [2,3]:
 			return
 		var retreat := Vector3(clampf(predicted_landing.x,-2.5,2.5),0,clampf(predicted_landing.z-0.28,-6.35,-1.18))
-		ai.position = ai.position.move_toward(retreat,dt*float([3.8,4.0,5.3][difficulty]))
+		ai.position = ai.position.move_toward(retreat,dt*float([3.8,4.0,5.3][match_difficulty]))
 		if absf(predicted_landing.x) <= SIDE+0.0001 and absf(predicted_landing.z) <= BACK+0.0001 and velocity.y < 0 and next.z < -0.35 and next.y > 0.42 and next.y < 2.04 and Vector2(ai.position.x-next.x,ai.position.z-next.z).length() < 0.90:
 			hit_ai(false)
 			return
 	else:
-		ai.position = ai.position.move_toward(Rules.recovery_base(predicted_landing,profile.ai_style),dt*2.0)
+		ai.position = ai.position.move_toward(Rules.recovery_base(predicted_landing,opponent_style),dt*2.0)
 
 func smash_training_zone() -> Rect2:
 	var left := -SIDE if drill_count % 2 == 0 else 0.4
@@ -945,7 +952,7 @@ func finish_point(winner: int, call: String) -> void:
 	last_call = str({"NET":"触网","IN":"界内","OUT":"出界"}.get(call,call)) + (" · 你得分" if winner == 0 else " · 对手得分")
 	marker.visible = false
 	if Rules.match_won(points[winner],points[1-winner],profile.match_target):
-		profile.record_match(winner == 0)
+		profile.record_match(winner == 0,mode == 4 and tournament_round == 2)
 		state = "match"
 		return
 	state = "point"
@@ -956,10 +963,10 @@ func refresh_hud() -> void:
 	if mode in [1,2,3]:
 		score.text = "训练 %d 球 · 命中 %d" % [drill_count,training_good]
 	elif mode == 4:
-		score.text = "第 %d 轮 · %02d : %02d" % [tournament_round+1,points[0],points[1]]
+		score.text = "%s · %s型 · %02d : %02d" % [ROUND_NAMES[tournament_round],Rules.STYLES[opponent_style],points[0],points[1]]
 	shot_label.text = "玩法 / 设置"
 	hint_label.text = "体力 %d%% · 最长 %d 拍" % [int(stamina),longest_rally]
-	speed_label.text = "%s · %d 公里/时" % [["简单","普通","困难"][difficulty],int(hit_speed)]
+	speed_label.text = "%s · %d 公里/时" % [["简单","普通","困难"][match_difficulty],int(hit_speed)]
 	var ready := action_ready()
 	for i in range(4):
 		var l := hit_labels[i]
@@ -986,8 +993,13 @@ func refresh_hud() -> void:
 		prompt.text = "等待落点"
 	if mode in [2,3] and state == "match":
 		prompt.text = "训练完成 · %d / %d 命中" % [training_good,drill_count]
-	if mode == 4 and state == "match" and owner_side == 0:
-		prompt.text = "锦标赛冠军！" if tournament_round >= 2 else "晋级下一轮"
+	if mode == 4 and state == "match":
+		if owner_side == 0 and tournament_round < 2:
+			prompt.text = "晋级" + ROUND_NAMES[tournament_round+1]
+			touch_label.text = "下一轮"
+		else:
+			prompt.text = "锦标赛冠军！" if owner_side == 0 else ROUND_NAMES[tournament_round]+"止步"
+			touch_label.text = "重新参赛"
 	if replay_on:
 		prompt.text = "上回合慢动作 · 点击退出"
 	for l in hit_labels:

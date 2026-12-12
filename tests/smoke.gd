@@ -260,6 +260,28 @@ func run() -> void:
 	check(game.state == "match" and game.training_good == 18,"wrong lane and wrong stroke excluded from twenty feeds")
 	game.hit()
 	check(game.drill_count == 0 and game.training_good == 0 and game.owner_side == 1,"restart clears training results")
+	game.difficulty = 2
+	game.profile.ai_style = 1
+	game.profile.match_target = 11
+	var starting_titles: int = game.profile.titles
+	game.start_mode(4)
+	for round_index in range(3):
+		check(game.match_difficulty == round_index and game.opponent_style == [0,2,1][round_index],"tournament opponent follows round")
+		game.points = [10,0]
+		game.finish_point(0,"IN")
+		game.refresh_hud()
+		check(game.touch_label.text == ("下一轮" if round_index < 2 else "重新参赛"),"round result has the correct action")
+		game.hit()
+	check(game.tournament_round == 0 and game.match_difficulty == 0,"new tournament starts at opening difficulty")
+	var career = load("res://player_profile.gd").new()
+	career.load_data()
+	check(career.titles == starting_titles+1,"winning the final persists one championship")
+	game.points = [0,10]
+	game.finish_point(1,"IN")
+	game.hit()
+	check(game.tournament_round == 0 and game.profile.titles == starting_titles+1,"elimination restarts without awarding a title")
+	game.start_mode(0)
+	check(game.match_difficulty == 2 and game.opponent_style == 1,"singles keeps preferred settings")
 	if failed:
 		quit(1)
 		return
