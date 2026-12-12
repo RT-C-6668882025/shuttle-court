@@ -12,7 +12,9 @@ static func shot_plan(kind: int,height: float,power: float,aim: float,tension: i
 	if height < 1.3:
 		t = maxf(t,1.7 if z < -3.0 else 1.35)
 	return Vector3(clampf(aim,-2.45,2.45),z,clampf(t,0.65,2.35))
-static func match_won(a: int,b: int,target: int) -> bool:
+static func match_won(a: int,b: int,target: int, win_by_two: bool = true) -> bool:
+	if not win_by_two:
+		return a >= target
 	return (a >= target and a-b >= 2) or a >= (30 if target == 21 else target+4)
 static func contact_quality(relative: Vector3,reach: float) -> float:
 	return clampf(1.0-Vector2(relative.x,relative.z).length()/maxf(reach,0.1)*0.45,0.55,1.0)

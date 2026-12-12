@@ -116,7 +116,7 @@ var replay_saved: Array[Transform3D] = []
 var smash_in_flight := false
 var trail: Array[Vector3] = []
 var hit_audio := AudioStreamPlayer3D.new()
-var config_count := 16
+var config_count := 17
 var stats_open := false
 var stats_panel: Label
 
@@ -405,7 +405,7 @@ func update_menu() -> void:
 	menu_summary.position = Vector2(ui.size.x*0.5-425,61)
 	menu_title.text = "羽毛球对决 · 玩法与设置"
 	menu_summary.text = "冠军 %d · 胜 %d / 负 %d · 经验 %d · 击球 %d · 最快 %d 公里/时" % [profile.titles,profile.wins,profile.losses,profile.xp,profile.hits,int(profile.top_speed)]
-	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[opponent_style],"上回合慢动作","力度：%d%%" % int(power*100),"返回球场","个人技术分析"]
+	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[opponent_style],"上回合慢动作","力度：%d%%" % int(power*100),"返回球场","个人技术分析","胜制："+("净胜两分" if profile.win_by_two else "先到目标分")]
 	for i in range(config_count):
 		var l := menu_labels[i]
 		l.visible = menu_title.visible
@@ -428,11 +428,15 @@ func menu_action(i: int) -> void:
 	elif i == 9:
 		profile.outfit = (profile.outfit+1)%3
 		apply_outfit()
-	elif i == 10:
-		profile.match_target = 21 if profile.match_target == 11 else 11
-		points = [0,0]
-		owner_side = 0
-		reset_point()
+	elif i == 10 or i == 16:
+		if i == 10:
+			profile.match_target = 21 if profile.match_target == 11 else 11
+		else:
+			profile.win_by_two = not profile.win_by_two
+		if mode in [0,4]:
+			points = [0,0]
+			owner_side = 0
+			reset_point()
 	elif i == 11 and mode != 4:
 		profile.ai_style = (profile.ai_style+1)%3
 	elif i == 12:
@@ -1052,7 +1056,7 @@ func finish_point(winner: int, call: String) -> void:
 	owner_side = winner
 	last_call = str({"NET":"触网","IN":"界内","OUT":"出界"}.get(call,call)) + (" · 你得分" if winner == 0 else " · 对手得分")
 	marker.visible = false
-	if Rules.match_won(points[winner],points[1-winner],profile.match_target):
+	if Rules.match_won(points[winner],points[1-winner],profile.match_target,profile.win_by_two):
 		profile.record_match(winner == 0,mode == 4 and tournament_round == 2)
 		state = "match"
 		return

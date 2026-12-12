@@ -374,6 +374,25 @@ func run() -> void:
 	check(game.stats_panel.text.contains("运动员等级 2") and game.stats_panel.text.contains("8.25/秒"),"profile displays current attributes")
 	game.profile.xp = 100000
 	check(game.profile.athlete_level == 10 and is_equal_approx(game.profile.movement_bonus,0.54),"career attribute growth capped")
+	game.start_mode(2)
+	game.drill_count = 4
+	game.menu_open = true
+	game.stats_open = false
+	game.update_menu()
+	game.pointer_menu(game.menu_rect(16).get_center())
+	check(not game.profile.win_by_two and game.menu_labels[16].text.contains("先到目标分"),"touch switches scoring format")
+	check(game.drill_count == 4 and game.owner_side == 1,"scoring settings preserve an ongoing drill")
+	var saved_rules = load("res://player_profile.gd").new()
+	saved_rules.load_data()
+	check(not saved_rules.win_by_two,"custom win condition survives reload")
+	for target_score in [11,21]:
+		game.start_mode(0)
+		game.profile.match_target = target_score
+		game.points = [target_score-1,target_score-1]
+		game.finish_point(1,"IN")
+		check(game.state == "match","first-to format ends a tied game on target point")
+		check(not rules.match_won(target_score,target_score-1,target_score),"default win-by-two continues at one-point lead")
+		check(rules.match_won(target_score+1,target_score-1,target_score),"win-by-two ends at two-point lead")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:
