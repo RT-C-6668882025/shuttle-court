@@ -132,6 +132,8 @@ var replay_start := 0
 var marker_was_visible := false
 var replay_on := false
 var replay_index := 0.0
+var live_camera_transform := Transform3D.IDENTITY
+var live_camera_initialized := false
 var replay_saved: Array[Transform3D] = []
 var player_return_kind := -1
 var brush_rate := 0.0
@@ -461,6 +463,7 @@ func menu_action(i: int) -> void:
 		start_mode(i)
 	elif i == 5:
 		first_person = not first_person
+		update_camera(0.0)
 	elif i == 6:
 		profile.racket_kind = (profile.racket_kind+1)%3
 	elif i == 7:
@@ -532,6 +535,9 @@ func capture_frame() -> void:
 func start_replay() -> void:
 	if replay_on or last_frames.is_empty():
 		return
+	live_camera_transform = camera.transform
+	live_camera_initialized = camera_initialized
+	camera_initialized = false
 	replay_saved.clear()
 	for node in replay_nodes:
 		replay_saved.append(node.transform)
@@ -544,6 +550,8 @@ func start_replay() -> void:
 func stop_replay() -> void:
 	for i in range(replay_nodes.size()):
 		replay_nodes[i].transform = replay_saved[i]
+	camera.transform = live_camera_transform
+	camera_initialized = live_camera_initialized
 	marker.visible = marker_was_visible
 	replay_on = false
 
@@ -561,6 +569,7 @@ func tick_replay(dt: float) -> void:
 	var fraction := replay_index-current_frame
 	for i in range(width):
 		replay_nodes[i].transform = last_frames[first+i].interpolate_with(last_frames[second+i],fraction)
+	update_camera(dt)
 
 func action_ready() -> bool:
 	return not menu_open and not replay_on and (state == "match" or (swing <= 0.25 and ((state == "serve" and owner_side == 0) or can_hit())))
@@ -808,7 +817,6 @@ func _physics_process(dt: float) -> void:
 		return
 	if replay_on:
 		tick_replay(dt)
-		update_camera(dt)
 		refresh_hud()
 		return
 	move_ctl(dt)

@@ -217,6 +217,20 @@ func run() -> void:
 	check(is_equal_approx(game.shuttle.rotation.z,0.75),"terminal frame includes shuttle attitude")
 	game.tick_replay(1.0)
 	check(not game.replay_on and is_equal_approx(game.player_arm.rotation.x,-0.25) and game.shuttle.rotation.is_zero_approx(),"playback restores live pose")
+	for first_person_view in [true,false]:
+		game.menu_action(5)
+		check(game.first_person == first_person_view,"settings switch camera mode immediately")
+		game.player.position.x = -2.0
+		game.update_camera(0.1)
+		var live_view: Transform3D = game.camera.transform
+		game.start_replay()
+		check(not game.camera.transform.is_equal_approx(live_view),"first replay sample updates camera before the next physics tick")
+		game._physics_process(0.05)
+		game.pointer_menu(Vector2.ZERO)
+		check(game.camera.transform.is_equal_approx(live_view),"touch exit restores exact live camera")
+		game.start_replay()
+		game._physics_process(60.0)
+		check(not game.replay_on and game.camera.transform.is_equal_approx(live_view),"automatic replay end restores exact live camera")
 	game.start_replay()
 	game.pointer_menu(Vector2.ZERO)
 	check(not game.replay_on and not game.menu_open and is_equal_approx(game.player_arm.rotation.x,-0.25),"touch exits replay without advancing play")
