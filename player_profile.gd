@@ -18,6 +18,7 @@ var outfit := 0
 var match_target := 11
 var win_by_two := true
 var ai_style := 0
+var vibration_enabled := true
 # Derive attributes from lifetime match XP, including existing saves.
 var athlete_level: int:
 	get:
@@ -54,6 +55,7 @@ func load_data(path: String = PATH) -> void:
 	outfit = clampi(int(c.get_value("equipment","outfit",0)),0,2)
 	match_target = 21 if int(c.get_value("settings","target",11)) == 21 else 11
 	win_by_two = c.get_value("settings","win_by_two",true) != false
+	vibration_enabled = c.get_value("settings","vibration",true) != false
 	ai_style = clampi(int(c.get_value("settings","style",0)),0,2)
 func save_data(path: String = PATH) -> void:
 	var c := ConfigFile.new()
@@ -77,6 +79,7 @@ func save_data(path: String = PATH) -> void:
 	c.set_value("settings","target",match_target)
 	c.set_value("settings","win_by_two",win_by_two)
 	c.set_value("settings","style",ai_style)
+	c.set_value("settings","vibration",vibration_enabled)
 	c.save(path)
 func record_hit(speed: float, kind: int) -> void:
 	shot_counts[kind] += 1

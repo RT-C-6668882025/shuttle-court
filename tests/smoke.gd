@@ -530,6 +530,23 @@ func run() -> void:
 			check(game.profile.landing_counts == expected_landings,"actual ground contact increments only its landing zone")
 	error_profile.load_data()
 	check(error_profile.landing_counts == expected_landings,"landing zone totals survive reload")
+	game.menu_open = true
+	game.stats_open = false
+	game.update_menu()
+	var vibration_button: Rect2 = game.menu_rect(18)
+	check(game.ui.get_rect().encloses(vibration_button),"vibration option fits the settings menu")
+	var vibration_touch := InputEventScreenTouch.new()
+	vibration_touch.pressed = true
+	vibration_touch.position = vibration_button.get_center()
+	game._input(vibration_touch)
+	check(not game.profile.vibration_enabled and game.menu_labels[18].text == "击球震动：关","touch disables vibration")
+	var restored_settings = load("res://player_profile.gd").new()
+	restored_settings.load_data()
+	check(not restored_settings.vibration_enabled,"vibration preference survives reload")
+	game.play_hit(true,true)
+	check(game.hit_audio.stream == game.smash_sound,"disabling vibration preserves smash audio")
+	game._input(vibration_touch)
+	check(game.profile.vibration_enabled,"touch restores vibration")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:

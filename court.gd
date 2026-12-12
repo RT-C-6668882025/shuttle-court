@@ -141,7 +141,7 @@ var hit_audio := AudioStreamPlayer3D.new()
 const FEED_CORNERS := [Vector2(-2,2.1),Vector2(2,5.9),Vector2(2,2.1),Vector2(-2,5.9)]
 const FEED_NAMES := ["左前场","右后场","右前场","左后场"]
 var four_corner_feeds := false
-var config_count := 18
+var config_count := 19
 var stats_open := false
 var stats_panel: Label
 
@@ -427,7 +427,7 @@ func build_menu() -> void:
 
 func menu_rect(i: int) -> Rect2:
 	var w := minf(250.0,(ui.size.x-110.0)/3.0)
-	var h := minf(67.0,(ui.size.y-160.0)/6.0)
+	var h := minf(67.0,(ui.size.y-160.0)/ceilf(config_count/3.0))
 	return Rect2(Vector2(ui.size.x*0.5-1.5*w+float(i%3)*w,112.0+floorf(float(i)/3.0)*h),Vector2(w-9,h-8))
 
 func update_menu() -> void:
@@ -447,7 +447,7 @@ func update_menu() -> void:
 	menu_summary.position = Vector2(ui.size.x*0.5-425,61)
 	menu_title.text = "羽毛球对决 · 玩法与设置"
 	menu_summary.text = "冠军 %d · 胜 %d / 负 %d · 经验 %d · 击球 %d · 最快 %d 公里/时" % [profile.titles,profile.wins,profile.losses,profile.xp,profile.hits,int(profile.top_speed)]
-	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[opponent_style],"上回合慢动作","力度：%d%%" % roundi(power*100),"返回球场","个人技术分析","胜制："+("净胜两分" if profile.win_by_two else "先到目标分"),"多球喂球："+("四角循环" if four_corner_feeds else "随机")]
+	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[opponent_style],"上回合慢动作","力度：%d%%" % roundi(power*100),"返回球场","个人技术分析","胜制："+("净胜两分" if profile.win_by_two else "先到目标分"),"多球喂球："+("四角循环" if four_corner_feeds else "随机"),"击球震动："+("开" if profile.vibration_enabled else "关")]
 	for i in range(config_count):
 		var l := menu_labels[i]
 		l.visible = menu_title.visible
@@ -492,6 +492,8 @@ func menu_action(i: int) -> void:
 		stats_open = true
 	elif i == 17:
 		four_corner_feeds = not four_corner_feeds
+	elif i == 18:
+		profile.vibration_enabled = not profile.vibration_enabled
 	profile.save_data()
 	update_menu()
 	refresh_hud()
@@ -889,7 +891,7 @@ func play_hit(haptic: bool, smash: bool = false) -> void:
 	hit_audio.position = shuttle.position
 	hit_audio.stream = smash_sound if smash else tap_sound
 	hit_audio.play()
-	if haptic and OS.has_feature("android"):
+	if haptic and profile.vibration_enabled and OS.has_feature("android"):
 		Input.vibrate_handheld(30 if smash else 20)
 
 func reset_point() -> void:
