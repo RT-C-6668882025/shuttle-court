@@ -331,6 +331,19 @@ func run() -> void:
 	check(game.smash_trail_intensity() < launch_intensity and game.trail.size() == 2,"smash trail responds to deceleration")
 	game.hit_ai(true)
 	check(not game.smash_in_flight and game.smash_trail_intensity() == 0 and game.trail.size() == 1,"ordinary stroke clears smash feedback")
+	for batch_name in ["CrowdBodies","CrowdHeads"]:
+		var audience = game.get_node(batch_name)
+		check(audience.multimesh.instance_count == 72,"both stands populated in one batch per mesh")
+	game.start_mode(0)
+	game.finish_point(1,"IN")
+	check(game.crowd_audio.playing,"audience cheers opponent point")
+	game.start_mode(1)
+	game.finish_point(0,"IN")
+	check(not game.crowd_audio.playing,"training clears previous cheer and stays quiet")
+	game.start_mode(0)
+	game.points[0] = game.profile.match_target-1
+	game.finish_point(0,"IN")
+	check(game.state == "match" and game.crowd_audio.playing,"audience cheers winning point")
 	if failed:
 		quit(1)
 		return

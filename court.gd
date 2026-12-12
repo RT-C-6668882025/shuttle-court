@@ -43,6 +43,7 @@ var last_call := ""
 var serve_x := 0.85
 var tap_sound: AudioStreamWAV
 var smash_sound: AudioStreamWAV
+var crowd_audio := AudioStreamPlayer.new()
 var shoe_audio := AudioStreamPlayer3D.new()
 var previous_move := Vector3.ZERO
 var shoe_delay := 0.0
@@ -290,6 +291,39 @@ func arena() -> void:
 		for row in range(3):
 			box(self,Vector3(1.4,0.32,15.2),Vector3(side*(4.7+row*1.25),0.25+row*0.43,0),Color("#324555"))
 
+	var seats := PackedVector3Array()
+	for side in [-1,1]:
+		for row in range(3):
+			for seat in range(12):
+				seats.append(Vector3(side*(4.7+row*1.25),0.41+row*0.43,(seat-5.5)*1.2))
+	var body := BoxMesh.new()
+	body.size = Vector3(0.30,0.53,0.41)
+	var head := SphereMesh.new()
+	head.radius = 0.13
+	head.height = 0.26
+	head.radial_segments = 8
+	head.rings = 4
+	build_crowd_batch("CrowdBodies",body,seats,0.265,[Color("#477486"),Color("#9d685e"),Color("#536282")])
+	build_crowd_batch("CrowdHeads",head,seats,0.65,[Color("#ae8266"),Color("#805e4a"),Color("#c29778")])
+
+func build_crowd_batch(batch_name: String, shape: Mesh, seats: PackedVector3Array, height: float, colors: Array) -> void:
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.use_colors = true
+	batch.mesh = shape
+	batch.instance_count = seats.size()
+	for i in range(seats.size()):
+		batch.set_instance_transform(i,Transform3D(Basis.IDENTITY,seats[i]+Vector3.UP*height))
+		batch.set_instance_color(i,colors[i%colors.size()])
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	var audience := MultiMeshInstance3D.new()
+	audience.name = batch_name
+	audience.multimesh = batch
+	audience.material_override = material
+	audience.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(audience)
+
 func build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -415,6 +449,7 @@ func menu_action(i: int) -> void:
 	refresh_hud()
 
 func start_mode(new_mode: int) -> void:
+	crowd_audio.stop()
 	mode = new_mode
 	menu_open = false
 	replay_on = false
@@ -747,6 +782,9 @@ func build_sound() -> void:
 	shoe_audio.stream = court_sound("shoe",0.12)
 	shoe_audio.volume_db = -8.0
 	add_child(shoe_audio)
+	crowd_audio.stream = court_sound("crowd",0.95)
+	crowd_audio.volume_db = -8.0
+	add_child(crowd_audio)
 
 func court_sound(kind: String, seconds: float) -> AudioStreamWAV:
 	var wav := AudioStreamWAV.new()
@@ -757,12 +795,17 @@ func court_sound(kind: String, seconds: float) -> AudioStreamWAV:
 	data.resize(count*2)
 	var noise := RandomNumberGenerator.new()
 	noise.seed = 24
+	var murmur := 0.0
 	for i in range(count):
 		var t := float(i)/wav.mix_rate
 		var wave := (sin(t*TAU*1210.0)+0.32*sin(t*TAU*1930.0))*exp(-100.0*t)*0.37
 		if kind == "smash":
 			wave = (0.65*noise.randf_range(-1.0,1.0)*exp(-110*t)
 					+ 0.35*sin(TAU*(740*t-1200*t*t))*exp(-34*t))
+		elif kind == "crowd":
+			murmur = lerpf(murmur,noise.randf_range(-1,1),0.24)
+			var voices := sin(TAU*(330*t+38*t*t))+0.6*sin(TAU*(435*t-24*t*t))
+			wave = (0.65*murmur+0.07*voices)*sin(PI*t/seconds)
 		elif kind == "shoe":
 			wave = sin(TAU*(1550*t+2300*t*t)+0.3*sin(TAU*105*t))*sin(PI*t/seconds)*0.42
 		data.encode_s16(i*2,roundi(clampf(wave,-1.0,1.0)*32767.0))
@@ -999,6 +1042,7 @@ func finish_point(winner: int, call: String) -> void:
 		state = "match" if mode != 1 and drill_count >= 20 else "point"
 		cooldown = 0.9
 		return
+	crowd_audio.play()
 	points[winner] += 1
 	owner_side = winner
 	last_call = str({"NET":"触网","IN":"界内","OUT":"出界"}.get(call,call)) + (" · 你得分" if winner == 0 else " · 对手得分")
