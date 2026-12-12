@@ -584,6 +584,26 @@ func run() -> void:
 	check(game.hit_audio.stream == game.smash_sound,"disabling vibration preserves smash audio")
 	game._input(vibration_touch)
 	check(game.profile.vibration_enabled,"touch restores vibration")
+	game.start_mode(0)
+	game.state = "rally"
+	game.owner_side = 1
+	game.shuttle.position = game.player.position+Vector3(0.1,3.55,-0.3)
+	game.previous_shuttle = game.shuttle.position
+	game.velocity = Vector3.DOWN
+	check(not game.can_hit(),"high incoming shuttle outside standing reach")
+	for tick in range(16):
+		game._physics_process(1.0/120)
+	check(game.player.position.y > 0.35 and game.shuttle.position.y > 3.20 and game.can_hit(),"airborne reach intercepts a descending shuttle above standing reach")
+	game.shot_bank = 0
+	game.choose_hit(2)
+	check(game.owner_side == 0 and game.smash_in_flight,"action button executes airborne smash")
+	game.move_ctl(game.JUMP_DURATION)
+	check(is_zero_approx(game.player.position.y),"jump lands at court height")
+	game.owner_side = 1
+	game.stamina = 3
+	game.velocity = Vector3.DOWN
+	game.move_ctl(0.01)
+	check(is_zero_approx(game.player.position.y),"exhausted player stays grounded")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:

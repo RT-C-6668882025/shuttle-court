@@ -84,6 +84,10 @@ var backhand := false
 var player_arm: Node3D
 var player_prev := Vector3.ZERO
 var player_gait := 0.0
+const JUMP_DURATION := 0.54
+const JUMP_HEIGHT := 0.52
+var jump_time := 0.0
+var jumped_this_return := false
 var lunge_time := 0.0
 var lunge_cooldown := 0.0
 var lunge_direction := Vector2.ZERO
@@ -810,7 +814,15 @@ func move_ctl(dt: float) -> void:
 	stamina = clampf(stamina+dt*(profile.recovery_rate if v.length()<0.1 else -4.0*v.length()),0.0,100.0)
 	lunge_cooldown = maxf(0,lunge_cooldown-dt)
 	var to_ball := Vector2(shuttle.position.x-player.position.x,shuttle.position.z-player.position.z)
-	if state == "rally" and owner_side == 1 and lunge_cooldown == 0 and stamina >= 12.0:
+	if not jumped_this_return and jump_time == 0 and state == "rally" and owner_side == 1 and stamina >= 15.0:
+		if shuttle.position.y >= 3.0 and velocity.y < 0 and shuttle.position.z > 0.3 and to_ball.length() < 1.1 and shuttle.position.y <= 3.9:
+			jump_time = JUMP_DURATION
+			jumped_this_return = true
+			stamina -= 5.0
+	jump_time = maxf(0.0,jump_time-dt)
+	var phase := jump_time/JUMP_DURATION
+	player.position.y = 4.0*JUMP_HEIGHT*phase*(1.0-phase)
+	if jump_time == 0 and state == "rally" and owner_side == 1 and lunge_cooldown == 0 and stamina >= 12.0:
 		if shuttle.position.z > 0.3 and shuttle.position.y < 1.3 and velocity.y < 0 and to_ball.length() > 1.05 and to_ball.length() < 2.7 and v.dot(to_ball.normalized()) > 0.75:
 			lunge_direction = to_ball.normalized()
 			lunge_time = 0.16
@@ -864,7 +876,11 @@ func _physics_process(dt: float) -> void:
 	ai_swing = maxf(0.0,ai_swing-dt*3.4)
 	pose_player_swing()
 	var movement := (player.position-player_prev)/maxf(dt,0.001)
-	shoe_audio.track(player.position,movement,dt)
+	movement.y = 0.0
+	if jump_time <= 0:
+		shoe_audio.track(player.position,movement,dt)
+	else:
+		shoe_audio.reset()
 	pose_player_steps(movement,dt)
 	player_prev = player.position
 	ai_racket.position = Vector3(0.32,1.05,-0.12+sin(ai_swing*PI)*0.3)
@@ -946,6 +962,9 @@ func reset_point() -> void:
 	brush_rate = 0.0
 	service_in_flight = false
 	smash_in_flight = false
+	jump_time = 0
+	player.position.y = 0.0
+	jumped_this_return = false
 	lunge_time = 0
 	lunge_cooldown = 0
 	lunge_direction = Vector2.ZERO
@@ -1069,6 +1088,7 @@ func smash_trail_intensity() -> float:
 func launch(side: int, target: Vector3, flight: float, hump: float, smash: bool = false, serving: bool = false, transfer: float = 1.0) -> void:
 	player_return_kind = -1
 	brush_rate = 0.0
+	jumped_this_return = false
 	service_in_flight = serving and mode in [0,4]
 	state = "rally"
 	rally_hits += 1
