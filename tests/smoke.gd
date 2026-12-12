@@ -303,6 +303,22 @@ func run() -> void:
 	check(game.stamina > 90,"lunge charges once during recovery")
 	game.reset_point()
 	check(game.lunge_time == 0 and game.lunge_cooldown == 0 and game.player_legs[1].rotation.is_zero_approx(),"new point clears lunge pose")
+	game.state = "rally"
+	game.owner_side = 1
+	game.lunge_time = 0
+	for direction in [-1,1]:
+		var velocity_side := Vector3.RIGHT*float(direction)*4
+		game.player_gait = PI*0.5*direction
+		game.predicted_landing = game.player.position+Vector3.RIGHT*float(direction)*0.8
+		game.pose_player_steps(velocity_side,0.0)
+		var left_shoe = game.player_legs[0].get_child(1)
+		var right_shoe = game.player_legs[1].get_child(1)
+		check(left_shoe.global_position.x < right_shoe.global_position.x,"short shuffle preserves foot order")
+		game.predicted_landing = game.player.position+Vector3.RIGHT*float(direction)*2.5
+		game.pose_player_steps(velocity_side,0.0)
+		check(left_shoe.global_position.x > right_shoe.global_position.x and absf(left_shoe.global_position.z-right_shoe.global_position.z)>0.2,"long lateral chase crosses feet with depth clearance")
+	game.pose_player_steps(Vector3.ZERO,0.1)
+	check(game.player_legs[0].rotation.is_zero_approx() and game.player_legs[1].rotation.is_zero_approx(),"stopped feet return to neutral")
 	if failed:
 		quit(1)
 		return

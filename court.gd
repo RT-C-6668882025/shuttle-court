@@ -668,6 +668,27 @@ func pose_player_swing() -> void:
 	racket.position = Vector3(0,-0.40,-0.10)
 	racket.rotation = Vector3(-0.25-extension*0.55,-side*extension*0.8,0.45-side*extension*0.35)
 
+func pose_player_steps(movement: Vector3, dt: float) -> void:
+	var speed := movement.length()
+	player_gait = fmod(player_gait+speed*dt*5.5,TAU)
+	var lateral := absf(movement.x) > absf(movement.z) and absf(movement.x) > 0.1
+	var toward_target := (predicted_landing.x-player.position.x)*signf(movement.x)
+	var crossover := lateral and state == "rally" and owner_side == 1 and toward_target > 1.6
+	for i in range(player_legs.size()):
+		var leg := player_legs[i]
+		var beat := sin(player_gait+PI*i)
+		var lift := beat*clampf(speed*0.14,0,0.75)
+		var side_angle := 0.0
+		if lateral and lunge_time <= 0:
+			# A small chasse keeps the feet ordered. A cross step gives the
+			# passing foot depth clearance as it moves across the other foot.
+			side_angle = beat*signf(movement.x)*minf(absf(movement.x)/3.0,1.0)*(0.42 if crossover else 0.105)
+			lift = beat*(0.28 if crossover else 0.09)*minf(speed/3.0,1.0)
+		var lead := i == (1 if lunge_direction.x >= 0 else 0)
+		var reach := sin(PI*lunge_time/0.16) if lead else 0.0
+		leg.rotation.x = lift+reach*lunge_direction.y*0.55
+		leg.rotation.z = side_angle+reach*lunge_direction.x*0.55
+
 func _physics_process(dt: float) -> void:
 	if menu_open:
 		return
@@ -683,14 +704,7 @@ func _physics_process(dt: float) -> void:
 	pose_player_swing()
 	var movement := (player.position-player_prev)/maxf(dt,0.001)
 	update_shoes(movement,dt)
-	var player_speed := movement.length()
-	player_gait += player_speed*dt*5.5
-	for i in range(player_legs.size()):
-		var leg := player_legs[i]
-		var lead := i == (1 if lunge_direction.x >= 0 else 0)
-		var reach := sin(PI*lunge_time/0.16) if lead else 0.0
-		leg.rotation.x = sin(player_gait+PI*i)*minf(player_speed*0.14,0.75)+reach*lunge_direction.y*0.55
-		leg.rotation.z = reach*lunge_direction.x*0.55
+	pose_player_steps(movement,dt)
 	player_prev = player.position
 	ai_racket.position = Vector3(0.32,1.05,-0.12+sin(ai_swing*PI)*0.3)
 	ai_racket.rotation.z = 0.22-sin(ai_swing*PI)*1.1
