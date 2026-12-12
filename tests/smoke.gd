@@ -416,6 +416,19 @@ func run() -> void:
 		power_key.keycode = KEY_Q
 		game._input(power_key)
 	check(flights[0] < flights[1] and is_equal_approx(game.power,1.0),"power alters actual smash flight time and cycles back to normal")
+	for shuttle_kind in [0,1]:
+		game.start_mode(0)
+		game.profile.shuttle_kind = shuttle_kind
+		game.shuttle.position = Vector3(1,2.5,3)
+		game.launch(0,Vector3(-2,0.06,-6.2),1.8,0)
+		var contact: Vector3 = flight.ai_intercept(game.from,game.velocity,game.duration,shuttle_kind)
+		check(absf(contact.y-1.65)<0.001 and contact.z > game.predicted_landing.z+0.5,"AI targets descending shoulder-height contact before landing")
+		var receive_spot: Vector3 = game.ai_receive_position
+		var distance_before: float = game.ai.position.distance_to(receive_spot)
+		game.step_rally(0.05)
+		check(game.ai.position.distance_to(receive_spot)<distance_before,"AI moves toward predicted contact before shuttle crosses net")
+	var low_contact: Vector3 = flight.ai_intercept(Vector3(0,1.58,0.3),Vector3(0,0,-5),0.5,0)
+	check(absf(low_contact.z+0.60)<0.001 and low_contact.y<1.65,"low shot intercept waits for receiver side")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:

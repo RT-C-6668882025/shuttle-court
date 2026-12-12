@@ -27,6 +27,7 @@ var owner_side := 0
 var state := "serve"
 var from := Vector3.ZERO
 var dest := Vector3.ZERO
+var ai_receive_position := Vector3.ZERO
 var predicted_landing := Vector3.ZERO
 var time := 0.0
 var duration := 1.0
@@ -983,6 +984,9 @@ func launch(side: int, target: Vector3, flight: float, hump: float, smash: bool 
 	velocity = Flight.launch_velocity(from,dest,duration,profile.shuttle_kind)
 	hit_speed = velocity.length()*3.6
 	predicted_landing = Flight.predict_landing(from,velocity,profile.shuttle_kind)
+	if side == 0:
+		var intercept := Flight.ai_intercept(from,velocity,duration,profile.shuttle_kind)
+		ai_receive_position = Vector3(clampf(intercept.x,-2.5,2.5),0,clampf(intercept.z-0.28,-6.35,-0.6))
 	marker.visible = side == 1
 	marker.position = Vector3(predicted_landing.x,0.014,predicted_landing.z)
 
@@ -1027,8 +1031,7 @@ func step_rally(dt: float) -> void:
 	if owner_side == 0:
 		if mode in [2,3]:
 			return
-		var retreat := Vector3(clampf(predicted_landing.x,-2.5,2.5),0,clampf(predicted_landing.z-0.28,-6.35,-1.18))
-		ai.position = ai.position.move_toward(retreat,dt*float([3.8,4.0,5.3][match_difficulty]))
+		ai.position = ai.position.move_toward(ai_receive_position,dt*float([3.8,4.0,5.3][match_difficulty]))
 		if absf(predicted_landing.x) <= SIDE+0.0001 and absf(predicted_landing.z) <= BACK+0.0001 and velocity.y < 0 and next.z < -0.35 and next.y > 0.42 and next.y < 2.04 and Vector2(ai.position.x-next.x,ai.position.z-next.z).length() < 0.90:
 			hit_ai(false)
 			return

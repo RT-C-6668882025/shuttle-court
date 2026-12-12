@@ -66,3 +66,17 @@ static func predict_landing(origin: Vector3, vel: Vector3, kind: int) -> Vector3
 	var upper_time := (height+maxf(vel.y+terminal_speed,0.0)/KV)/terminal_speed
 	var landing_time := crossing_time(origin,vel,upper_time,kind,Vector3.AXIS_Y,0.06)
 	return advance(origin,vel,landing_time,kind)[0]
+
+# Choose a reachable height on the descending branch. A low shot may never
+# reach shoulder height, so start at its apex and stay on the receiver's side.
+static func ai_intercept(origin: Vector3, vel: Vector3, duration: float, kind: int) -> Vector3:
+	var apex_time := log(1.0+maxf(vel.y,0.0)*KV/G)/KV
+	var apex := advance(origin,vel,apex_time,kind)
+	var contact_time := apex_time
+	if apex[0].y > 1.65:
+		contact_time += crossing_time(apex[0],apex[1],maxf(0.0,duration-apex_time),kind,Vector3.AXIS_Y,1.65)
+	var contact := advance(origin,vel,contact_time,kind)[0]
+	if contact.z > -0.60:
+		var net_clearance_time := crossing_time(origin,vel,duration,kind,Vector3.AXIS_Z,-0.60)
+		contact = advance(origin,vel,net_clearance_time,kind)[0]
+	return contact
