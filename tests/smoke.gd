@@ -239,6 +239,27 @@ func run() -> void:
 		check(game.racket.rotation.y*side < 0,"racket face turns with stroke hand")
 	game.reset_point()
 	check(not game.backhand and is_equal_approx(game.player_arm.rotation.z,-0.25),"reset restores neutral shoulder")
+	game.start_mode(3)
+	for i in range(20):
+		game.shuttle.position = Vector3(0,2.8,2.0)
+		game.shot = 0 if i == 2 else 2
+		var zone: Rect2 = game.smash_training_zone()
+		var landing := zone.get_center()
+		check((landing.x < 0) == (i%2 == 0),"smash target alternates")
+		if i == 1:
+			landing.x *= -1
+		game.ai.position = Vector3(landing.x,0,landing.y)
+		game.launch(0,Vector3(landing.x,0.06,landing.y),1.2,0)
+		for tick in range(90):
+			if game.state != "rally":
+				break
+			game.step_rally(1.0/60)
+		check(game.drill_count == i+1,"one feed records one attempt")
+		if i < 19:
+			game.reset_point()
+	check(game.state == "match" and game.training_good == 18,"wrong lane and wrong stroke excluded from twenty feeds")
+	game.hit()
+	check(game.drill_count == 0 and game.training_good == 0 and game.owner_side == 1,"restart clears training results")
 	if failed:
 		quit(1)
 		return

@@ -480,6 +480,16 @@ func draw_pad() -> void:
 		for i in range(config_count):
 			ui.draw_rect(menu_rect(i),Color("#2b4657"))
 		return
+	if mode == 3 and state in ["serve","rally"]:
+		var zone := smash_training_zone()
+		var corners := PackedVector2Array()
+		for corner in [zone.position,Vector2(zone.end.x,zone.position.y),zone.end,Vector2(zone.position.x,zone.end.y)]:
+			var floor_point := Vector3(corner.x,0.02,corner.y)
+			if camera.is_position_behind(floor_point):
+				break
+			corners.append(camera.unproject_position(floor_point))
+		if corners.size() == 4:
+			ui.draw_colored_polygon(corners,Color(0.3,0.85,1,0.30))
 	for i in range(1,trail.size()):
 		var a := trail[i-1]
 		var b := trail[i]
@@ -808,7 +818,7 @@ func player_return() -> void:
 	player_hit_count += 1
 	profile.record_hit(hit_speed,shot)
 	fastest = maxf(fastest,hit_speed)
-	if mode != 3 or shot == 2:
+	if mode == 1:
 		training_good += 1
 
 func hit_ai(serving: bool) -> void:
@@ -887,6 +897,8 @@ func step_rally(dt: float) -> void:
 		finish_point(owner_side if in_bounds else 1-owner_side, "IN" if in_bounds else "OUT")
 		return
 	if owner_side == 0:
+		if mode in [2,3]:
+			return
 		var retreat := Vector3(clampf(predicted_landing.x,-2.5,2.5),0,clampf(predicted_landing.z-0.28,-6.35,-1.18))
 		ai.position = ai.position.move_toward(retreat,dt*float([3.8,4.0,5.3][difficulty]))
 		if absf(predicted_landing.x) <= SIDE+0.0001 and absf(predicted_landing.z) <= BACK+0.0001 and velocity.y < 0 and next.z < -0.35 and next.y > 0.42 and next.y < 2.04 and Vector2(ai.position.x-next.x,ai.position.z-next.z).length() < 0.90:
@@ -894,6 +906,10 @@ func step_rally(dt: float) -> void:
 			return
 	else:
 		ai.position = ai.position.move_toward(Rules.recovery_base(predicted_landing,profile.ai_style),dt*2.0)
+
+func smash_training_zone() -> Rect2:
+	var left := -SIDE if drill_count % 2 == 0 else 0.4
+	return Rect2(left,-BACK,SIDE-0.4,BACK-1.98)
 
 func finish_point(winner: int, call: String) -> void:
 	capture_frame()
@@ -903,9 +919,23 @@ func finish_point(winner: int, call: String) -> void:
 	next_frame = 0
 	profile.save_data()
 	if mode in [1,2,3]:
+		var feedback := "自由练习"
+		if mode in [2,3]:
+			var landed_in := owner_side == 0 and call == "IN"
+			var zone := smash_training_zone().grow(0.0001)
+			var on_target := zone.has_point(Vector2(shuttle.position.x,shuttle.position.z))
+			if landed_in and (mode == 2 or (shot == 2 and on_target)):
+				training_good += 1
+				feedback = "命中"
+			elif owner_side == 1:
+				feedback = "未接到来球"
+			elif not landed_in:
+				feedback = "触网" if call == "NET" else "出界"
+			else:
+				feedback = "请用杀球" if shot != 2 else "未进目标区"
 		drill_count += 1
 		owner_side = 1
-		last_call = "训练 %d 球 · 有效击球 %d" % [drill_count,training_good]
+		last_call = "%s · 已练 %d 球" % [feedback,drill_count]
 		marker.visible = false
 		state = "match" if mode != 1 and drill_count >= 20 else "point"
 		cooldown = 0.9
@@ -950,8 +980,12 @@ func refresh_hud() -> void:
 		"match":
 			prompt.text = "你赢了！" if owner_side == 0 else "对手获胜"
 			touch_label.text = "再来一局"
+	if mode == 3 and state in ["serve","rally"]:
+		prompt.text = "点击蓝色区域瞄准，来球时杀球" if owner_side == 1 else "等待落点"
+	if mode == 2 and state == "rally" and owner_side == 0:
+		prompt.text = "等待落点"
 	if mode in [2,3] and state == "match":
-		prompt.text = "训练完成 · 有效击球 %d" % training_good
+		prompt.text = "训练完成 · %d / %d 命中" % [training_good,drill_count]
 	if mode == 4 and state == "match" and owner_side == 0:
 		prompt.text = "锦标赛冠军！" if tournament_round >= 2 else "晋级下一轮"
 	if replay_on:
