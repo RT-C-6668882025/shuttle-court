@@ -1,0 +1,79 @@
+extends SceneTree
+
+const Contact = preload("res://racket_contact.gd")
+const Flight = preload("res://flight.gd")
+const TARGET := Vector3(-0.45,0.06,-5.35)
+var failed := false
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		push_error(message)
+		failed = true
+
+func run() -> void:
+	var rim_x := Vector3.RIGHT*Contact.RADII.x
+	var rim_y := Vector3.UP*Contact.RADII.y
+	var rim_transfer := Contact.horizontal_transfer(Contact.CENTER+rim_x)
+	check(Contact.horizontal_transfer(Contact.CENTER) == 1.0,"full transfer at centre")
+	check(Contact.horizontal_transfer(Contact.CENTER+rim_x*0.5) > rim_transfer,"more loss toward rim")
+	check(is_equal_approx(Contact.horizontal_transfer(Contact.CENTER-rim_y),rim_transfer),"elliptic radius is symmetric")
+	check(is_equal_approx(Contact.horizontal_transfer(Contact.CENTER+rim_x+Vector3.BACK),rim_transfer),"normal gap covered by assist")
+	check(Contact.horizontal_transfer(Contact.CENTER+rim_x*20) >= Contact.MIN_TRANSFER,"assisted loss is bounded")
+
+	var game = load("res://Court.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	game.set_physics_process(false)
+	game.difficulty = 0
+	game.swing = 1.0
+	game.pose_player_swing()
+	# Sample the contact pose, not the resting racket used before the touch.
+	var centre: Vector3 = game.racket.to_global(Contact.CENTER)-game.player.position
+	var edge: Vector3 = game.racket.to_global(Contact.CENTER+rim_x)-game.player.position
+	for kind in [0,1]:
+		game.profile.shuttle_kind = kind
+		check_return(game,centre,true)
+		check_return(game,edge,false)
+		check_return(game,Vector3(-1.65,1.55,-0.4),false)
+		game.start_mode(0)
+		game.choose_hit(0)
+		check(game.predicted_landing.distance_to(game.dest)<0.001,"return penalty must not leak into serve")
+	game.queue_free()
+	if not failed:
+		print("Racket contact tests passed")
+	quit(1 if failed else 0)
+
+func check_return(game, offset: Vector3, centred: bool) -> void:
+	game.start_mode(2)
+	game.state = "rally"
+	game.shuttle.position = game.player.position+offset
+	game.previous_shuttle = game.shuttle.position
+	game.selected_target = TARGET
+	game.target_selected = true
+	check(game.action_ready(),"assisted return remains available")
+	var tap := InputEventScreenTouch.new()
+	tap.pressed = true
+	tap.position = game.hit_center(0)
+	game._input(tap)
+	check(game.owner_side == 0 and game.dest == TARGET,"touch return preserves intended target")
+	var kind: int = game.profile.shuttle_kind
+	var ideal := Flight.launch_velocity(game.from,TARGET,game.duration,kind)
+	var actual: Vector3 = game.velocity
+	check(is_equal_approx(actual.y,ideal.y),"vertical arc timing unchanged")
+	check(is_equal_approx(game.hit_speed,actual.length()*3.6),"speed readout reflects actual rebound")
+	if centred:
+		check(actual.is_equal_approx(ideal),"centred launch unchanged")
+	else:
+		check(actual.length() < ideal.length(),"off-centre contact slows the shot")
+		check(game.predicted_landing.z > TARGET.z+0.01,"prediction is short of requested target")
+	var intercept := Flight.ai_intercept(game.from,actual,game.duration,kind)
+	check(is_equal_approx(game.ai_receive_position.z,intercept.z-0.28),"AI follows adjusted launch")
+	for frame in range(180):
+		if game.state != "rally":
+			break
+		game.step_rally(1.0/60.0)
+	check(game.training_good == 1,"assisted shot clears net and lands in bounds")
+	check(game.shuttle.position.distance_to(game.predicted_landing) < 0.001,"actual landing matches forecast")

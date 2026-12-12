@@ -1,6 +1,7 @@
 extends Node3D
 
 const Flight = preload("res://flight.gd")
+const RacketContact = preload("res://racket_contact.gd")
 const Rules = preload("res://game_rules.gd")
 const Profile = preload("res://player_profile.gd")
 const SIDE := 2.59
@@ -260,18 +261,20 @@ func build_racket(parent: Node3D, near_cam: bool) -> void:
 	if near_cam:
 		box(parent, Vector3(0.105, 0.30, 0.12), Vector3(0, -0.15, 0.015), Cork).rotation.z = -0.28
 	box(parent, Vector3(0.036, 0.30, 0.036), Vector3(0, 0.09, 0), Color("#233347"))
+	var center := RacketContact.CENTER
+	var radii := RacketContact.RADII
 	for i in range(24):
 		var a := TAU * i / 24.0
 		var b := TAU * (i+1) / 24.0
-		var p := Vector2(cos(a)*0.145, sin(a)*0.19)
-		var q := Vector2(cos(b)*0.145, sin(b)*0.19)
+		var p := Vector2.from_angle(a)*radii
+		var q := Vector2.from_angle(b)*radii
 		var mid := (p+q)*0.5
-		box(parent, Vector3(p.distance_to(q)+0.01, 0.018, 0.027), Vector3(mid.x, 0.41+mid.y, 0), LIME).rotation.z = (q-p).angle()
+		box(parent, Vector3(p.distance_to(q)+0.01, 0.018, 0.027), center+Vector3(mid.x,mid.y,0), LIME).rotation.z = (q-p).angle()
 	for i in range(-3, 4):
 		var x := i * 0.035
 		var y := i * 0.044
-		box(parent, Vector3(0.005, 0.36*sqrt(1.0-pow(x/0.145,2)), 0.006), Vector3(x, 0.41, 0), WHITE)
-		box(parent, Vector3(0.275*sqrt(1.0-pow(y/0.19,2)), 0.005, 0.006), Vector3(0, 0.41+y, 0), WHITE)
+		box(parent, Vector3(0.005, 0.36*sqrt(1.0-pow(x/radii.x,2)), 0.006), center+Vector3(x,0,0), WHITE)
+		box(parent, Vector3(0.275*sqrt(1.0-pow(y/radii.y,2)), 0.005, 0.006), center+Vector3(0,y,0), WHITE)
 
 func arena() -> void:
 	var env := WorldEnvironment.new()
@@ -971,7 +974,8 @@ func player_return() -> void:
 	play_hit(true,shot == 2)
 	var target := selected_target if target_selected else Vector3(plan.x,0.06,plan.y)
 	target_selected = false
-	launch(0,target,plan.z/lerpf(0.91,1.0,last_quality),2.12,shot == 2)
+	var transfer := RacketContact.horizontal_transfer(racket.to_local(shuttle.global_position))
+	launch(0,target,plan.z/lerpf(0.91,1.0,last_quality),2.12,shot == 2,false,transfer)
 	player_hit_count += 1
 	profile.record_hit(hit_speed,shot)
 	fastest = maxf(fastest,hit_speed)
@@ -1003,7 +1007,7 @@ func hit_ai(serving: bool) -> void:
 func smash_trail_intensity() -> float:
 	return clampf(velocity.length()/24.0,0.0,1.0) if smash_in_flight else 0.0
 
-func launch(side: int, target: Vector3, flight: float, hump: float, smash: bool = false, serving: bool = false) -> void:
+func launch(side: int, target: Vector3, flight: float, hump: float, smash: bool = false, serving: bool = false, transfer: float = 1.0) -> void:
 	service_in_flight = serving and mode in [0,4]
 	state = "rally"
 	rally_hits += 1
@@ -1019,6 +1023,9 @@ func launch(side: int, target: Vector3, flight: float, hump: float, smash: bool 
 	arch = hump
 	previous_shuttle = shuttle.position
 	velocity = Flight.launch_velocity(from,dest,duration,profile.shuttle_kind)
+	# Keep vertical flight timing and intended aim. All consumers below use
+	# the actual launch velocity, including AI interception and statistics.
+	velocity *= Vector3(transfer,1.0,transfer)
 	hit_speed = velocity.length()*3.6
 	predicted_landing = Flight.predict_landing(from,velocity,profile.shuttle_kind)
 	if side == 0:
