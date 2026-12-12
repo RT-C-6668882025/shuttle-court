@@ -974,7 +974,7 @@ func player_return() -> void:
 	play_hit(true,shot == 2)
 	var target := selected_target if target_selected else Vector3(plan.x,0.06,plan.y)
 	target_selected = false
-	var transfer := RacketContact.horizontal_transfer(racket.to_local(shuttle.global_position))
+	var transfer := RacketContact.horizontal_transfer(racket.to_local(shuttle.global_position),profile.tension)
 	launch(0,target,plan.z/lerpf(0.91,1.0,last_quality),2.12,shot == 2,false,transfer)
 	player_hit_count += 1
 	profile.record_hit(hit_speed,shot)

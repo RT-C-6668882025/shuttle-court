@@ -41,6 +41,22 @@ func run() -> void:
 		game.start_mode(0)
 		game.choose_hit(0)
 		check(game.predicted_landing.distance_to(game.dest)<0.001,"return penalty must not leak into serve")
+	var previous_ratio := 1.0
+	for tension in range(20,31,2):
+		game.profile.tension = tension
+		game.start_mode(2)
+		game.state = "rally"
+		game.shuttle.position = game.player.position+edge
+		game.previous_shuttle = game.shuttle.position
+		game.selected_target = TARGET
+		game.target_selected = true
+		game.choose_hit(0)
+		var planned := Flight.launch_velocity(game.from,TARGET,game.duration,game.profile.shuttle_kind)
+		var ratio := Vector2(game.velocity.x,game.velocity.z).length()/Vector2(planned.x,planned.z).length()
+		check(ratio < previous_ratio and ratio > Contact.MIN_TRANSFER,"rim transfer falls with each tension setting")
+		check(is_equal_approx(ratio,Contact.horizontal_transfer(Contact.CENTER+rim_x,tension)),"actual velocity uses configured string tension")
+		check(Contact.horizontal_transfer(Contact.CENTER,tension) == 1.0,"sweet spot keeps full transfer at every tension")
+		previous_ratio = ratio
 	game.queue_free()
 	if not failed:
 		print("Racket contact tests passed")
