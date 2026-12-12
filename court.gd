@@ -118,7 +118,10 @@ var replay_saved: Array[Transform3D] = []
 var smash_in_flight := false
 var trail: Array[Vector3] = []
 var hit_audio := AudioStreamPlayer3D.new()
-var config_count := 17
+const FEED_CORNERS := [Vector2(-2,2.1),Vector2(2,5.9),Vector2(2,2.1),Vector2(-2,5.9)]
+const FEED_NAMES := ["左前场","右后场","右前场","左后场"]
+var four_corner_feeds := false
+var config_count := 18
 var stats_open := false
 var stats_panel: Label
 
@@ -408,7 +411,7 @@ func update_menu() -> void:
 	menu_summary.position = Vector2(ui.size.x*0.5-425,61)
 	menu_title.text = "羽毛球对决 · 玩法与设置"
 	menu_summary.text = "冠军 %d · 胜 %d / 负 %d · 经验 %d · 击球 %d · 最快 %d 公里/时" % [profile.titles,profile.wins,profile.losses,profile.xp,profile.hits,int(profile.top_speed)]
-	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[opponent_style],"上回合慢动作","力度：%d%%" % roundi(power*100),"返回球场","个人技术分析","胜制："+("净胜两分" if profile.win_by_two else "先到目标分")]
+	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[opponent_style],"上回合慢动作","力度：%d%%" % roundi(power*100),"返回球场","个人技术分析","胜制："+("净胜两分" if profile.win_by_two else "先到目标分"),"多球喂球："+("四角循环" if four_corner_feeds else "随机")]
 	for i in range(config_count):
 		var l := menu_labels[i]
 		l.visible = menu_title.visible
@@ -451,6 +454,8 @@ func menu_action(i: int) -> void:
 		menu_open = false
 	elif i == 15:
 		stats_open = true
+	elif i == 17:
+		four_corner_feeds = not four_corner_feeds
 	profile.save_data()
 	update_menu()
 	refresh_hud()
@@ -870,7 +875,8 @@ func reset_point() -> void:
 	trail.clear()
 	rally_hits = 0
 	serve_x = 0.85 if points[owner_side] % 2 == 0 else -0.85
-	player.position = Vector3(serve_x,0,3.6)
+	if mode != 2 or not four_corner_feeds or drill_count == 0:
+		player.position = Vector3(serve_x,0,3.6)
 	player.rotation.y = 0.0
 	aim_bias = 0.0
 	swing = 0.0
@@ -950,7 +956,9 @@ func hit_ai(serving: bool) -> void:
 	var flight := float([2.12,1.74,1.48][match_difficulty])
 	var stroke := 0
 	if serving:
-		if mode == 2:
+		if mode == 2 and four_corner_feeds:
+			target = FEED_CORNERS[drill_count % FEED_CORNERS.size()]
+		elif mode == 2:
 			target = Vector2(randf_range(-2.0,2.0),randf_range(2.5,6.0))
 		elif mode == 3:
 			target = Vector2(player.position.x,clampf(player.position.z+0.25,2.5,6.1))
@@ -1114,6 +1122,8 @@ func refresh_hud() -> void:
 			touch_label.text = "再来一局"
 	if mode == 3 and state in ["serve","rally"]:
 		prompt.text = "点击蓝色区域瞄准，来球时杀球" if owner_side == 1 else "等待落点"
+	if mode == 2 and four_corner_feeds and state == "serve":
+		prompt.text = "准备接第 %d 球 · %s" % [drill_count+1,FEED_NAMES[drill_count % FEED_NAMES.size()]]
 	if mode == 2 and state == "rally" and owner_side == 0:
 		prompt.text = "等待落点"
 	if mode in [2,3] and state == "match":

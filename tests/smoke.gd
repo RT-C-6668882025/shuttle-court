@@ -429,6 +429,27 @@ func run() -> void:
 		check(game.ai.position.distance_to(receive_spot)<distance_before,"AI moves toward predicted contact before shuttle crosses net")
 	var low_contact: Vector3 = flight.ai_intercept(Vector3(0,1.58,0.3),Vector3(0,0,-5),0.5,0)
 	check(absf(low_contact.z+0.60)<0.001 and low_contact.y<1.65,"low shot intercept waits for receiver side")
+	game.menu_open = true
+	game.stats_open = false
+	game.pointer_menu(game.menu_rect(17).get_center())
+	game.pointer_menu(game.menu_rect(2).get_center())
+	check(game.mode == 2 and game.four_corner_feeds,"menu starts four-corner multi-feed drill")
+	game.difficulty = 2
+	for feed_index in range(20):
+		game.refresh_hud()
+		check(game.prompt.text.contains(game.FEED_NAMES[feed_index%4]),"upcoming corner shown before feed")
+		game.hit_ai(true)
+		var corner: Vector2 = game.FEED_CORNERS[feed_index%4]
+		for tick in range(180):
+			if game.state != "rally":
+				break
+			game.step_rally(1.0/60)
+		check(game.shuttle.position.distance_to(Vector3(corner.x,0.06,corner.y))<0.001,"untouched feed clears net and lands in assigned corner")
+		if feed_index < 19:
+			game.player.position = Vector3(-1.35,0,4.5)
+			game.reset_point()
+			check(game.player.position.is_equal_approx(Vector3(-1.35,0,4.5)),"between feeds player must recover from previous position")
+	check(game.state == "match" and game.drill_count == 20 and game.training_good == 0,"five complete four-corner cycles finish one set")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:
