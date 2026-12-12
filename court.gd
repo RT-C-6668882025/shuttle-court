@@ -142,7 +142,9 @@ var hit_audio := AudioStreamPlayer3D.new()
 const FEED_CORNERS := [Vector2(-2,2.1),Vector2(2,5.9),Vector2(2,2.1),Vector2(-2,5.9)]
 const FEED_NAMES := ["左前场","右后场","右前场","左后场"]
 var four_corner_feeds := false
-var config_count := 19
+const REPLAY_PATH := "user://saved_rally_v1.bin"
+var replay_save_label := "保存上回合"
+var config_count := 20
 var stats_open := false
 var stats_panel: Label
 
@@ -189,6 +191,7 @@ func _ready() -> void:
 	replay_nodes.assign([player,ai,shuttle,player_arm,racket,ai_arm,ai_racket])
 	replay_nodes.append_array(player_legs)
 	replay_nodes.append_array(ai_legs)
+	load_saved_rally()
 	build_hud()
 	build_sound()
 	reset_point()
@@ -448,7 +451,7 @@ func update_menu() -> void:
 	menu_summary.position = Vector2(ui.size.x*0.5-425,61)
 	menu_title.text = "羽毛球对决 · 玩法与设置"
 	menu_summary.text = "冠军 %d · 胜 %d / 负 %d · 经验 %d · 击球 %d · 最快 %d 公里/时" % [profile.titles,profile.wins,profile.losses,profile.xp,profile.hits,int(profile.top_speed)]
-	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if profile.first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[opponent_style],"上回合慢动作","力度：%d%%" % roundi(power*100),"返回球场","个人技术分析","胜制："+("净胜两分" if profile.win_by_two else "先到目标分"),"多球喂球："+("四角循环" if four_corner_feeds else "随机"),"击球震动："+("开" if profile.vibration_enabled else "关")]
+	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if profile.first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[opponent_style],"上回合慢动作","力度：%d%%" % roundi(power*100),"返回球场","个人技术分析","胜制："+("净胜两分" if profile.win_by_two else "先到目标分"),"多球喂球："+("四角循环" if four_corner_feeds else "随机"),"击球震动："+("开" if profile.vibration_enabled else "关"),replay_save_label]
 	for i in range(config_count):
 		var l := menu_labels[i]
 		l.visible = menu_title.visible
@@ -496,6 +499,8 @@ func menu_action(i: int) -> void:
 		four_corner_feeds = not four_corner_feeds
 	elif i == 18:
 		profile.vibration_enabled = not profile.vibration_enabled
+	elif i == 19:
+		replay_save_label = "还没有可保存的回合" if last_frames.is_empty() else ("已保存上回合" if save_rally() else "保存失败，可重试")
 	profile.save_data()
 	update_menu()
 	refresh_hud()
@@ -530,6 +535,41 @@ func capture_frame() -> void:
 	for i in range(width):
 		frames[next_frame*width+i] = replay_nodes[i].transform
 	next_frame = (next_frame+1)%REPLAY_LIMIT
+
+func save_rally() -> bool:
+	var temp_path := REPLAY_PATH+".tmp"
+	var file := FileAccess.open(temp_path,FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_32(replay_nodes.size())
+	file.store_32(replay_start)
+	var ok := file.store_var(last_frames)
+	file.flush()
+	ok = ok and file.get_error() == OK
+	file.close()
+	return ok and DirAccess.rename_absolute(temp_path,REPLAY_PATH) == OK
+
+func load_saved_rally() -> void:
+	if not FileAccess.file_exists(REPLAY_PATH):
+		return
+	var file := FileAccess.open(REPLAY_PATH,FileAccess.READ)
+	var width := replay_nodes.size()
+	if file == null or file.get_length() < 12 or file.get_length() > REPLAY_LIMIT*width*128+128:
+		return
+	if file.get_32() != width:
+		return
+	var start := file.get_32()
+	var length := file.get_32()
+	if length != file.get_length()-file.get_position():
+		return
+	var poses = bytes_to_var(file.get_buffer(length))
+	if not poses is Array or poses.is_empty() or poses.size()%width != 0 or poses.size() > REPLAY_LIMIT*width or start >= poses.size()/width:
+		return
+	for pose in poses:
+		if not pose is Transform3D or not pose.is_finite():
+			return
+	last_frames.assign(poses)
+	replay_start = start
 
 func start_replay() -> void:
 	if replay_on or last_frames.is_empty():
@@ -1129,6 +1169,7 @@ func finish_point(winner: int, call: String) -> void:
 		player_return_kind = -1
 	capture_frame()
 	replay_start = next_frame if frames.size() == REPLAY_LIMIT*replay_nodes.size() else 0
+	replay_save_label = "保存上回合"
 	last_frames = frames
 	frames = []
 	next_frame = 0

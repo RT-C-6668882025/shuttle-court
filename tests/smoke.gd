@@ -217,6 +217,8 @@ func run() -> void:
 	check(is_equal_approx(game.shuttle.rotation.z,0.75),"terminal frame includes shuttle attitude")
 	game.tick_replay(1.0)
 	check(not game.replay_on and is_equal_approx(game.player_arm.rotation.x,-0.25) and game.shuttle.rotation.is_zero_approx(),"playback restores live pose")
+	game.menu_action(19)
+	check(game.menu_labels[19].text == "已保存上回合","menu confirms rally save")
 	for first_person_view in [true,false]:
 		game.menu_action(5)
 		check(game.profile.first_person == first_person_view,"settings switch camera mode immediately")
@@ -224,6 +226,10 @@ func run() -> void:
 		root.add_child(reopened)
 		check(reopened.profile.first_person == first_person_view,"camera preference survives scene restart")
 		check(is_equal_approx(reopened.camera.fov,95.0 if first_person_view else 79.0),"restored view uses selected field of view on its first frame")
+		reopened.start_replay()
+		check(reopened.replay_on and is_equal_approx(reopened.player_arm.rotation.x,0.003),"saved replay starts on oldest retained frame after restart")
+		reopened.tick_replay((game.REPLAY_LIMIT-1.0)/replay_rate)
+		check(is_equal_approx(reopened.shuttle.rotation.z,0.75),"saved replay preserves terminal attitude")
 		reopened.free()
 		game.player.position.x = -2.0
 		game.update_camera(0.1)
