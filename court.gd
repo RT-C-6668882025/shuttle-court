@@ -133,6 +133,7 @@ var marker_was_visible := false
 var replay_on := false
 var replay_index := 0.0
 var replay_saved: Array[Transform3D] = []
+var brush_rate := 0.0
 var smash_in_flight := false
 var trail: Array[Vector3] = []
 var hit_audio := AudioStreamPlayer3D.new()
@@ -889,6 +890,7 @@ func play_hit(haptic: bool, smash: bool = false) -> void:
 		Input.vibrate_handheld(30 if smash else 20)
 
 func reset_point() -> void:
+	brush_rate = 0.0
 	service_in_flight = false
 	smash_in_flight = false
 	lunge_time = 0
@@ -976,6 +978,8 @@ func player_return() -> void:
 	target_selected = false
 	var transfer := RacketContact.horizontal_transfer(racket.to_local(shuttle.global_position),profile.tension)
 	launch(0,target,plan.z/lerpf(0.91,1.0,last_quality),2.12,shot == 2,false,transfer)
+	if shot == 5:
+		brush_rate = -32.0 if backhand else 32.0
 	player_hit_count += 1
 	profile.record_hit(hit_speed,shot)
 	fastest = maxf(fastest,hit_speed)
@@ -1008,6 +1012,7 @@ func smash_trail_intensity() -> float:
 	return clampf(velocity.length()/24.0,0.0,1.0) if smash_in_flight else 0.0
 
 func launch(side: int, target: Vector3, flight: float, hump: float, smash: bool = false, serving: bool = false, transfer: float = 1.0) -> void:
+	brush_rate = 0.0
 	service_in_flight = serving and mode in [0,4]
 	state = "rally"
 	rally_hits += 1
@@ -1063,7 +1068,8 @@ func step_rally(dt: float) -> void:
 	trail.append(next)
 	if trail.size()>13:
 		trail.pop_front()
-	shuttle.basis = Flight.advance_attitude(shuttle.basis,velocity,step)
+	shuttle.basis = Flight.advance_attitude(shuttle.basis,velocity,step,brush_rate)
+	brush_rate *= exp(-Flight.BRUSH_DECAY*step)
 	if net_fault:
 		finish_point(1-owner_side,"NET")
 		return

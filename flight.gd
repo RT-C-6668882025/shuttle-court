@@ -1,6 +1,7 @@
 extends RefCounted
 # Prototype split drag model; not a validated 6-DOF simulation.
 const K := 0.105
+const BRUSH_DECAY := 4.0
 const KV := 0.85
 const G := 9.81
 static func launch_velocity(origin: Vector3, target: Vector3, seconds: float,kind: int = 0) -> Vector3:
@@ -28,7 +29,7 @@ static func swept_distance(a: Vector3,b: Vector3,center: Vector3) -> float:
 	return (a+delta*t).distance_to(center)
 
 # Local +Y points from the cork toward the skirt. Preserve roll between ticks.
-static func advance_attitude(attitude: Basis, velocity: Vector3, dt: float) -> Basis:
+static func advance_attitude(attitude: Basis, velocity: Vector3, dt: float, brush_rate: float = 0.0) -> Basis:
 	var speed := velocity.length()
 	if speed < 0.001 or dt <= 0.0:
 		return attitude
@@ -41,7 +42,8 @@ static func advance_attitude(attitude: Basis, velocity: Vector3, dt: float) -> B
 	var turn := angle*(1.0-exp(-18.0*dt))
 	var aligned := attitude.rotated(axis,turn)
 	var spin := minf(speed*1.3,42.0)*dt
-	return aligned.rotated(aligned.y.normalized(),spin).orthonormalized()
+	var brush_angle := brush_rate*(1.0-exp(-BRUSH_DECAY*dt))/BRUSH_DECAY
+	return aligned.rotated(aligned.y.normalized(),spin+brush_angle).orthonormalized()
 
 # Called only after the endpoint brackets a crossing. Height crossings use the
 # descending branch, including launches that initially rise from ground level.

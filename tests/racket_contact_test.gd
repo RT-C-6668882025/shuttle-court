@@ -57,6 +57,23 @@ func run() -> void:
 		check(is_equal_approx(ratio,Contact.horizontal_transfer(Contact.CENTER+rim_x,tension)),"actual velocity uses configured string tension")
 		check(Contact.horizontal_transfer(Contact.CENTER,tension) == 1.0,"sweet spot keeps full transfer at every tension")
 		previous_ratio = ratio
+	for side in [-1,1]:
+		game.start_mode(2)
+		game.shot_bank = 1
+		game.state = "rally"
+		game.shuttle.position = game.player.position+Vector3(0.5*side,1.6,-0.4)
+		game.previous_shuttle = game.shuttle.position
+		game.choose_hit(1)
+		var initial_rate: float = game.brush_rate
+		check(signf(initial_rate) == side,"forehand and backhand net brush impart opposite spin")
+		var initial_basis: Basis = game.shuttle.basis
+		game.step_rally(0.025)
+		var neutral := Flight.advance_attitude(initial_basis,game.velocity,0.025)
+		var angle := neutral.x.signed_angle_to(game.shuttle.basis.x,neutral.y)
+		check(signf(angle) == side and absf(angle)>0.5,"brush affects actual shuttle rotation")
+		check(absf(game.brush_rate)<absf(initial_rate),"brush rate decays in flight")
+		game.hit_ai(true)
+		check(game.brush_rate == 0,"new contact clears residual brush")
 	game.queue_free()
 	if not failed:
 		print("Racket contact tests passed")
