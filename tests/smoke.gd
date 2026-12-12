@@ -475,6 +475,26 @@ func run() -> void:
 	game.reset_point()
 	game._physics_process(0.02)
 	check(not game.opponent_shoes.playing and game.opponent_shoes.previous_velocity.is_zero_approx(),"serve repositioning does not trigger footwork audio")
+	for server in [0,1]:
+		for parity in [0,1]:
+			var forward := -1.0 if server == 0 else 1.0
+			for placement in ["line","short","wrong","return"]:
+				game.start_mode(0)
+				game.owner_side = server
+				game.points[server] = parity
+				game.reset_point()
+				var receiving_sign := signf(game.serve_x)*forward
+				var landing := Vector3(receiving_sign,0.06,forward*3)
+				if placement == "line":
+					landing = Vector3(0,0.06,forward*1.98)
+				elif placement == "short":
+					landing.z = forward*1.8
+				else:
+					landing.x *= -1
+				game.launch(server,landing,1.8,0,false,placement != "return")
+				game.step_rally(2.0)
+				var fault: bool = placement in ["short","wrong"]
+				check(game.owner_side == (1-server if fault else server) and game.last_call.contains("发球区错误") == fault,"diagonal service ruling and rally exemption: %d/%d/%s" % [server,parity,placement])
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:

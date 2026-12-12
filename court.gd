@@ -41,6 +41,7 @@ var stick_origin := Vector2.ZERO
 var stick := Vector2.ZERO
 var pitch := -0.07
 var last_call := ""
+var service_in_flight := false
 var serve_x := 0.85
 var tap_sound: AudioStreamWAV
 var smash_sound: AudioStreamWAV
@@ -885,6 +886,7 @@ func play_hit(haptic: bool, smash: bool = false) -> void:
 		Input.vibrate_handheld(30 if smash else 20)
 
 func reset_point() -> void:
+	service_in_flight = false
 	smash_in_flight = false
 	lunge_time = 0
 	lunge_cooldown = 0
@@ -954,7 +956,7 @@ func hit(short_serve: bool = false) -> void:
 		play_hit(true)
 		var depth := -2.15 if short_serve else -5.75
 		var flight_time := 1.22 if short_serve else 1.8
-		launch(0,Vector3(-serve_x*1.6,0.06,depth),flight_time,2.10)
+		launch(0,Vector3(-serve_x*1.6,0.06,depth),flight_time,2.10,false,true)
 	elif can_hit():
 		player_return()
 	refresh_hud()
@@ -996,12 +998,13 @@ func hit_ai(serving: bool) -> void:
 			target.y = -plan.y
 			flight = plan.z
 	play_hit(false,stroke == 2)
-	launch(1,Vector3(target.x,0.06,target.y),flight,2.25,stroke == 2)
+	launch(1,Vector3(target.x,0.06,target.y),flight,2.25,stroke == 2,serving)
 
 func smash_trail_intensity() -> float:
 	return clampf(velocity.length()/24.0,0.0,1.0) if smash_in_flight else 0.0
 
-func launch(side: int, target: Vector3, flight: float, hump: float, smash: bool = false) -> void:
+func launch(side: int, target: Vector3, flight: float, hump: float, smash: bool = false, serving: bool = false) -> void:
+	service_in_flight = serving and mode in [0,4]
 	state = "rally"
 	rally_hits += 1
 	longest_rally = maxi(longest_rally,rally_hits)
@@ -1060,17 +1063,26 @@ func step_rally(dt: float) -> void:
 	if landed:
 		# Include line hits even with sub-millimetre solver rounding.
 		var in_bounds := absf(next.x) <= SIDE+0.0001 and absf(next.z) <= BACK+0.0001 and (next.z < 0 if owner_side == 0 else next.z > 0)
-		finish_point(owner_side if in_bounds else 1-owner_side, "IN" if in_bounds else "OUT")
+		if in_bounds and service_in_flight and not in_service_box(next):
+			finish_point(1-owner_side,"SERVICE")
+		else:
+			finish_point(owner_side if in_bounds else 1-owner_side, "IN" if in_bounds else "OUT")
 		return
 	if owner_side == 0:
 		if mode in [2,3]:
 			return
 		ai.position = ai.position.move_toward(ai_receive_position,dt*float([3.8,4.0,5.3][match_difficulty]))
-		if absf(predicted_landing.x) <= SIDE+0.0001 and absf(predicted_landing.z) <= BACK+0.0001 and velocity.y < 0 and next.z < -0.35 and next.y > 0.42 and next.y < 2.04 and Vector2(ai.position.x-next.x,ai.position.z-next.z).length() < 0.90:
+		if (not service_in_flight or in_service_box(predicted_landing)) and absf(predicted_landing.x) <= SIDE+0.0001 and absf(predicted_landing.z) <= BACK+0.0001 and velocity.y < 0 and next.z < -0.35 and next.y > 0.42 and next.y < 2.04 and Vector2(ai.position.x-next.x,ai.position.z-next.z).length() < 0.90:
 			hit_ai(false)
 			return
 	else:
 		ai.position = ai.position.move_toward(Rules.recovery_base(predicted_landing,opponent_style),dt*2.0)
+
+# The far server faces +Z, so their right service court has negative X.
+# Court width, back line and receiving half are checked by the caller.
+func in_service_box(landing: Vector3) -> bool:
+	var receiving_sign := signf(serve_x) if owner_side == 1 else -signf(serve_x)
+	return receiving_sign*landing.x >= -0.0001 and absf(landing.z) >= 1.98-0.0001
 
 func smash_training_zone() -> Rect2:
 	var left := -SIDE if drill_count % 2 == 0 else 0.4
@@ -1108,7 +1120,7 @@ func finish_point(winner: int, call: String) -> void:
 	crowd_audio.play()
 	points[winner] += 1
 	owner_side = winner
-	last_call = str({"NET":"触网","IN":"界内","OUT":"出界"}.get(call,call)) + (" · 你得分" if winner == 0 else " · 对手得分")
+	last_call = str({"NET":"触网","IN":"界内","OUT":"出界","SERVICE":"发球区错误"}.get(call,call)) + (" · 你得分" if winner == 0 else " · 对手得分")
 	marker.visible = false
 	if Rules.match_won(points[winner],points[1-winner],profile.match_target,profile.win_by_two):
 		profile.record_match(winner == 0,mode == 4 and tournament_round == 2)
