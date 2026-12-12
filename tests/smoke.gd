@@ -513,6 +513,23 @@ func run() -> void:
 	var error_profile = load("res://player_profile.gd").new()
 	error_profile.load_data()
 	check(error_profile.net_errors[0] == before_net+1 and error_profile.out_errors[0] == before_out+1,"stroke error totals survive reload and exclude opponent errors and legal returns")
+	var expected_landings: PackedInt32Array = game.profile.landing_counts.duplicate()
+	for band in range(3):
+		for column in range(2):
+			game.start_mode(2)
+			game.state = "rally"
+			game.shot_bank = 0
+			game.shuttle.position = game.player.position+Vector3(0.3,2.2,-0.4)
+			game.previous_shuttle = game.shuttle.position
+			game.selected_target = Vector3(-1 if column == 0 else 1,0.06,-1.5-2*band)
+			game.target_selected = true
+			game.choose_hit(0)
+			game.dest = Vector3.ZERO
+			game.step_rally(3.0)
+			expected_landings[band*2+column] += 1
+			check(game.profile.landing_counts == expected_landings,"actual ground contact increments only its landing zone")
+	error_profile.load_data()
+	check(error_profile.landing_counts == expected_landings,"landing zone totals survive reload")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:
