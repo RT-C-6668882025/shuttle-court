@@ -495,6 +495,24 @@ func run() -> void:
 				game.step_rally(2.0)
 				var fault: bool = placement in ["short","wrong"]
 				check(game.owner_side == (1-server if fault else server) and game.last_call.contains("发球区错误") == fault,"diagonal service ruling and rally exemption: %d/%d/%s" % [server,parity,placement])
+	game.start_mode(2)
+	var before_net: int = game.profile.net_errors[0]
+	var before_out: int = game.profile.out_errors[0]
+	for outcome in ["NET","OUT","IN","OPPONENT"]:
+		game.state = "rally"
+		game.owner_side = 1
+		game.swing = 0
+		game.shot_bank = 0
+		game.shuttle.position = game.player.position+Vector3(0.3,1.5,-0.4)
+		game.choose_hit(0)
+		if outcome == "OPPONENT":
+			game.hit_ai(false)
+			game.finish_point(0,"OUT")
+		else:
+			game.finish_point(0 if outcome == "IN" else 1,outcome)
+	var error_profile = load("res://player_profile.gd").new()
+	error_profile.load_data()
+	check(error_profile.net_errors[0] == before_net+1 and error_profile.out_errors[0] == before_out+1,"stroke error totals survive reload and exclude opponent errors and legal returns")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:

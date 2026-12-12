@@ -2,6 +2,8 @@ extends RefCounted
 const PATH := "user://player_profile.cfg"
 var shot_counts := PackedInt32Array([0,0,0,0,0,0,0,0])
 var shot_peaks := PackedFloat32Array([0,0,0,0,0,0,0,0])
+var net_errors := PackedInt32Array([0,0,0,0,0,0,0,0])
+var out_errors := PackedInt32Array([0,0,0,0,0,0,0,0])
 var titles := 0
 var wins := 0
 var losses := 0
@@ -33,6 +35,8 @@ func load_data(path: String = PATH) -> void:
 	if c.load(path) != OK:
 		return
 	for i in range(shot_counts.size()):
+		net_errors[i] = maxi(0,int(c.get_value("net_errors",str(i),0)))
+		out_errors[i] = maxi(0,int(c.get_value("out_errors",str(i),0)))
 		shot_counts[i] = maxi(0,int(c.get_value("shot_counts",str(i),0)))
 		shot_peaks[i] = maxf(0,float(c.get_value("shot_peaks",str(i),0.0)))
 	titles = maxi(0,int(c.get_value("career","titles",0)))
@@ -51,6 +55,8 @@ func load_data(path: String = PATH) -> void:
 func save_data(path: String = PATH) -> void:
 	var c := ConfigFile.new()
 	for i in range(shot_counts.size()):
+		c.set_value("net_errors",str(i),net_errors[i])
+		c.set_value("out_errors",str(i),out_errors[i])
 		c.set_value("shot_counts",str(i),shot_counts[i])
 		c.set_value("shot_peaks",str(i),shot_peaks[i])
 	c.set_value("career","titles",titles)

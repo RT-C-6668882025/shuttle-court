@@ -133,6 +133,7 @@ var marker_was_visible := false
 var replay_on := false
 var replay_index := 0.0
 var replay_saved: Array[Transform3D] = []
+var player_return_kind := -1
 var brush_rate := 0.0
 var smash_in_flight := false
 var trail: Array[Vector3] = []
@@ -432,9 +433,9 @@ func menu_rect(i: int) -> Rect2:
 func update_menu() -> void:
 	stats_panel.visible = menu_open and stats_open
 	if stats_panel.visible:
-		var rows := PackedStringArray(["运动员等级 %d　移动加成 +%.2f 米/秒　体力恢复 %.2f/秒" % [profile.athlete_level,profile.movement_bonus,profile.recovery_rate], "回球次数  ·  最高初速（公里/时）"])
+		var rows := PackedStringArray(["运动员等级 %d　移动加成 +%.2f 米/秒　体力恢复 %.2f/秒" % [profile.athlete_level,profile.movement_bonus,profile.recovery_rate], "回球次数  ·  最高初速（公里/时）  ·  触网 / 出界"])
 		for i in range(Rules.NAMES.size()):
-			rows.append("%s    %d 次    %.1f" % [Rules.NAMES[i],profile.shot_counts[i],profile.shot_peaks[i]])
+			rows.append("%s    %d 次    %.1f    %d / %d" % [Rules.NAMES[i],profile.shot_counts[i],profile.shot_peaks[i],profile.net_errors[i],profile.out_errors[i]])
 		rows.append("点任意位置返回")
 		stats_panel.text = "\n".join(rows)
 		stats_panel.size = ui.size
@@ -890,6 +891,7 @@ func play_hit(haptic: bool, smash: bool = false) -> void:
 		Input.vibrate_handheld(30 if smash else 20)
 
 func reset_point() -> void:
+	player_return_kind = -1
 	brush_rate = 0.0
 	service_in_flight = false
 	smash_in_flight = false
@@ -980,6 +982,7 @@ func player_return() -> void:
 	launch(0,target,plan.z/lerpf(0.91,1.0,last_quality),2.12,shot == 2,false,transfer)
 	if shot == 5:
 		brush_rate = -32.0 if backhand else 32.0
+	player_return_kind = shot
 	player_hit_count += 1
 	profile.record_hit(hit_speed,shot)
 	fastest = maxf(fastest,hit_speed)
@@ -1012,6 +1015,7 @@ func smash_trail_intensity() -> float:
 	return clampf(velocity.length()/24.0,0.0,1.0) if smash_in_flight else 0.0
 
 func launch(side: int, target: Vector3, flight: float, hump: float, smash: bool = false, serving: bool = false, transfer: float = 1.0) -> void:
+	player_return_kind = -1
 	brush_rate = 0.0
 	service_in_flight = serving and mode in [0,4]
 	state = "rally"
@@ -1102,6 +1106,12 @@ func smash_training_zone() -> Rect2:
 	return Rect2(left,-BACK,SIDE-0.4,BACK-1.98)
 
 func finish_point(winner: int, call: String) -> void:
+	if player_return_kind >= 0:
+		if call == "NET":
+			profile.net_errors[player_return_kind] += 1
+		elif call == "OUT":
+			profile.out_errors[player_return_kind] += 1
+		player_return_kind = -1
 	capture_frame()
 	replay_start = next_frame if frames.size() == REPLAY_LIMIT*replay_nodes.size() else 0
 	last_frames = frames
