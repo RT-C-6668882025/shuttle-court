@@ -80,6 +80,7 @@ var profile := Profile.new()
 var mode := 0
 var first_person := false
 var shot_bank := 0
+var power_label: Label
 var power := 1.0
 var stamina := 100.0
 var menu_open := false
@@ -336,7 +337,8 @@ func build_hud() -> void:
 	move.text = "移动"
 	var bank_label := label(17,Control.PRESET_BOTTOM_RIGHT,Vector2(215,38),Vector2(-25,-272))
 	bank_label.text = "切换球路 / TAB"
-	play_only_labels.assign([move,bank_label])
+	power_label = label(17,Control.PRESET_BOTTOM_RIGHT,Vector2(215,42),Vector2(-25,-324))
+	play_only_labels.assign([move,bank_label,power_label])
 	for i in range(4):
 		var l := label(24,Control.PRESET_TOP_LEFT,Vector2(140,78),Vector2.ZERO)
 		hit_labels.append(l)
@@ -405,7 +407,7 @@ func update_menu() -> void:
 	menu_summary.position = Vector2(ui.size.x*0.5-425,61)
 	menu_title.text = "羽毛球对决 · 玩法与设置"
 	menu_summary.text = "冠军 %d · 胜 %d / 负 %d · 经验 %d · 击球 %d · 最快 %d 公里/时" % [profile.titles,profile.wins,profile.losses,profile.xp,profile.hits,int(profile.top_speed)]
-	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[opponent_style],"上回合慢动作","力度：%d%%" % int(power*100),"返回球场","个人技术分析","胜制："+("净胜两分" if profile.win_by_two else "先到目标分")]
+	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[opponent_style],"上回合慢动作","力度：%d%%" % roundi(power*100),"返回球场","个人技术分析","胜制："+("净胜两分" if profile.win_by_two else "先到目标分")]
 	for i in range(config_count):
 		var l := menu_labels[i]
 		l.visible = menu_title.visible
@@ -443,7 +445,7 @@ func menu_action(i: int) -> void:
 		menu_open = false
 		start_replay()
 	elif i == 13:
-		power = 0.8 if power >= 1.19 else power+0.2
+		cycle_power()
 	elif i == 14:
 		menu_open = false
 	elif i == 15:
@@ -451,6 +453,12 @@ func menu_action(i: int) -> void:
 	profile.save_data()
 	update_menu()
 	refresh_hud()
+
+func cycle_power() -> void:
+	match roundi(power*100):
+		80: power = 1.0
+		100: power = 1.2
+		_: power = 0.8
 
 func start_mode(new_mode: int) -> void:
 	crowd_audio.stop()
@@ -560,6 +568,8 @@ func draw_pad() -> void:
 			ui.draw_arc(camera.unproject_position(from),6.0+progress*14.0,0,TAU,24,Color(1,0.76,0.36,1.0-progress),2.0)
 	ui.draw_rect(Rect2(Vector2(s.x-265,8),Vector2(245,48)),Color(0.08,0.15,0.20,0.8))
 	ui.draw_rect(Rect2(Vector2(s.x-240,s.y-310),Vector2(215,38)),Color(0.08,0.15,0.20,0.8))
+	if state == "rally":
+		ui.draw_rect(power_label.get_rect(),Color(0.08,0.15,0.20,0.8))
 	var center := Vector2(117,s.y-79)
 	ui.draw_circle(center,62.0,Color(0.04,0.09,0.12,0.65))
 	ui.draw_arc(center,62.0,0,TAU,48,Color(0.86,0.96,0.84,0.65),2)
@@ -612,6 +622,10 @@ func pointer_menu(p: Vector2) -> bool:
 		shot_bank = 1-shot_bank
 		refresh_hud()
 		return true
+	if state == "rally" and power_label.get_rect().has_point(p):
+		cycle_power()
+		refresh_hud()
+		return true
 	if state != "rally" or p.y < 75:
 		return false
 	for i in range(4):
@@ -631,7 +645,7 @@ func pointer_menu(p: Vector2) -> bool:
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch and e.pressed and pointer_menu(e.position):
 		return
-	if e is InputEventMouseButton and e.pressed and pointer_menu(e.position):
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed and pointer_menu(e.position):
 		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		if replay_on:
@@ -686,6 +700,9 @@ func _input(e: InputEvent) -> void:
 			choose_hit(2)
 		elif e.keycode == KEY_4:
 			choose_hit(3)
+		elif e.keycode == KEY_Q and state == "rally":
+			cycle_power()
+			refresh_hud()
 		elif e.keycode == KEY_F2 and mode != 4:
 			difficulty = (difficulty+1)%3
 
@@ -1111,6 +1128,8 @@ func refresh_hud() -> void:
 		l.visible = l.visible and not menu_open and not replay_on
 	for l in play_only_labels:
 		l.visible = not menu_open and not replay_on
+	power_label.visible = power_label.visible and state == "rally"
+	power_label.text = "回球力度 %d%% / Q" % roundi(power*100)
 	for l in [score,prompt,shot_label,speed_label,hint_label]:
 		l.visible = not menu_open
 	update_menu()

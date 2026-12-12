@@ -393,6 +393,29 @@ func run() -> void:
 		check(game.state == "match","first-to format ends a tied game on target point")
 		check(not rules.match_won(target_score,target_score-1,target_score),"default win-by-two continues at one-point lead")
 		check(rules.match_won(target_score+1,target_score-1,target_score),"win-by-two ends at two-point lead")
+	game.start_mode(0)
+	game.state = "rally"
+	game.power = 1.0
+	game.refresh_hud()
+	var power_touch := InputEventScreenTouch.new()
+	power_touch.index = 2
+	power_touch.pressed = true
+	power_touch.position = game.power_label.get_rect().get_center()
+	game._input(power_touch)
+	check(game.power_label.text.contains("120%") and not game.target_selected,"rally power tap changes setting without aiming")
+	var flights: Array[float] = []
+	for level in [120,80]:
+		game.owner_side = 1
+		game.swing = 0.0
+		game.shuttle.position = game.player.position+Vector3(0.2,2.5,-0.4)
+		game.shot_bank = 0
+		game.choose_hit(2)
+		flights.append(game.duration)
+		var power_key := InputEventKey.new()
+		power_key.pressed = true
+		power_key.keycode = KEY_Q
+		game._input(power_key)
+	check(flights[0] < flights[1] and is_equal_approx(game.power,1.0),"power alters actual smash flight time and cycles back to normal")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:
