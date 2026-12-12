@@ -261,6 +261,18 @@ func run() -> void:
 	game.hit_ai(false)
 	check(game.hit_audio.stream == game.tap_sound and game.dest.z >= 5.9 and game.duration > 1.8,"low contact produces a deep lift")
 	check(rules.recovery_base(Vector3(2,0,2),1).z > rules.recovery_base(Vector3(-2,0,6),2).z,"attacking short placement recovers farther forward")
+	game.profile.ai_style = 0
+	for level in [1,2]:
+		game.difficulty = level
+		for receiver in [Vector3(1.8,0,2.1),Vector3(-1.8,0,5.8)]:
+			game.shuttle.position = Vector3(0,2.0,-3.2)
+			game.player.position = receiver
+			game.hit_ai(false)
+			var landing: Vector3 = game.predicted_landing
+			check(landing.x*receiver.x < 0,"balanced opponent targets the opposite sideline")
+			check(landing.z > 5.5 if receiver.z < 3.8 else landing.z < 2.6,"balanced opponent sends front receiver deep and back receiver short")
+			check(absf(landing.x) <= 2.59 and landing.z >= 0 and landing.z <= 6.70,"tactical return lands inside singles court")
+	game.difficulty = 1
 	for side in [-1,1]:
 		game.state = "rally"
 		game.owner_side = 1

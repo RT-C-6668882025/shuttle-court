@@ -31,14 +31,14 @@ static func ai_target(p: Vector3,style: int,difficulty: int,turn: int) -> Vector
 	return Vector2(x,z)
 
 # Shot indices use NAMES. Low contact calls for a lift even for attacking AI.
-static func ai_stroke(contact: Vector3, receiver: Vector3, style: int, difficulty: int) -> int:
+static func ai_stroke(contact: Vector3, target: Vector2, style: int, difficulty: int) -> int:
 	if contact.y < 1.25:
 		return 4
 	if difficulty == 0 or style == 2:
 		return 0
 	if contact.y >= 1.8 and style == 1:
 		return 2
-	if receiver.z > 4.5:
+	if target.y < 3.0:
 		return 1
 	return 3 if contact.y >= 1.55 else 0
 

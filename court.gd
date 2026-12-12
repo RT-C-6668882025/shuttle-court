@@ -1054,10 +1054,11 @@ func hit_ai(serving: bool) -> void:
 			target = Vector2(player.position.x,clampf(player.position.z+0.25,2.5,6.1))
 	else:
 		target = Rules.ai_target(player.position,opponent_style,match_difficulty,rally_hits)
-		stroke = Rules.ai_stroke(shuttle.position,player.position,opponent_style,match_difficulty)
+		stroke = Rules.ai_stroke(shuttle.position,target,opponent_style,match_difficulty)
 		if match_difficulty > 0:
 			var plan := Rules.shot_plan(stroke,shuttle.position.y,1.0,target.x,24,0)
-			target.y = -plan.y
+			if stroke == 4:
+				target.y = -plan.y
 			flight = plan.z
 	play_hit(false,stroke == 2)
 	launch(1,Vector3(target.x,0.06,target.y),flight,2.25,stroke == 2,serving)
