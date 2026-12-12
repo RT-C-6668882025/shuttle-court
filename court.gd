@@ -45,9 +45,25 @@ var serve_x := 0.85
 var tap_sound: AudioStreamWAV
 var smash_sound: AudioStreamWAV
 var crowd_audio := AudioStreamPlayer.new()
-var shoe_audio := AudioStreamPlayer3D.new()
-var previous_move := Vector3.ZERO
-var shoe_delay := 0.0
+class ShoeAudio extends AudioStreamPlayer3D:
+	var previous_velocity := Vector3.ZERO
+	var cooldown := 0.0
+
+	func track(foot_position: Vector3, movement: Vector3, dt: float) -> void:
+		cooldown = maxf(0,cooldown-dt)
+		if cooldown == 0 and previous_velocity.length() > 2.8 and movement.dot(previous_velocity) < previous_velocity.length_squared()*0.45:
+			position = foot_position
+			play()
+			cooldown = 0.25
+		previous_velocity = movement
+
+	func reset() -> void:
+		stop()
+		previous_velocity = Vector3.ZERO
+		cooldown = 0.0
+
+var shoe_audio := ShoeAudio.new()
+var opponent_shoes := ShoeAudio.new()
 var velocity := Vector3.ZERO
 var previous_shuttle := Vector3.ZERO
 var swing_buffer := 0.0
@@ -791,12 +807,14 @@ func _physics_process(dt: float) -> void:
 	ai_swing = maxf(0.0,ai_swing-dt*3.4)
 	pose_player_swing()
 	var movement := (player.position-player_prev)/maxf(dt,0.001)
-	update_shoes(movement,dt)
+	shoe_audio.track(player.position,movement,dt)
 	pose_player_steps(movement,dt)
 	player_prev = player.position
 	ai_racket.position = Vector3(0.32,1.05,-0.12+sin(ai_swing*PI)*0.3)
 	ai_racket.rotation.z = 0.22-sin(ai_swing*PI)*1.1
-	var ai_speed := ai.position.distance_to(ai_prev)/maxf(dt,0.001)
+	var ai_movement := (ai.position-ai_prev)/maxf(dt,0.001)
+	opponent_shoes.track(ai.position,ai_movement,dt)
+	var ai_speed := ai_movement.length()
 	gait += ai_speed*dt*5.5
 	for i in range(ai_legs.size()):
 		ai_legs[i].rotation.x = sin(gait+PI*i)*minf(ai_speed*0.13,0.65)
@@ -826,6 +844,9 @@ func build_sound() -> void:
 	shoe_audio.stream = court_sound("shoe",0.12)
 	shoe_audio.volume_db = -8.0
 	add_child(shoe_audio)
+	opponent_shoes.stream = shoe_audio.stream
+	opponent_shoes.volume_db = shoe_audio.volume_db
+	add_child(opponent_shoes)
 	crowd_audio.stream = court_sound("crowd",0.95)
 	crowd_audio.volume_db = -8.0
 	add_child(crowd_audio)
@@ -856,14 +877,6 @@ func court_sound(kind: String, seconds: float) -> AudioStreamWAV:
 	wav.data = data
 	return wav
 
-func update_shoes(movement: Vector3, dt: float) -> void:
-	shoe_delay = maxf(0,shoe_delay-dt)
-	if shoe_delay == 0 and previous_move.length() > 2.8 and movement.dot(previous_move) < previous_move.length_squared()*0.45:
-		shoe_audio.position = player.position
-		shoe_audio.play()
-		shoe_delay = 0.25
-	previous_move = movement
-
 func play_hit(haptic: bool, smash: bool = false) -> void:
 	hit_audio.position = shuttle.position
 	hit_audio.stream = smash_sound if smash else tap_sound
@@ -879,8 +892,8 @@ func reset_point() -> void:
 	for leg in player_legs:
 		leg.rotation = Vector3.ZERO
 	target_selected = false
-	previous_move = Vector3.ZERO
-	shoe_delay = 0.0
+	shoe_audio.reset()
+	opponent_shoes.reset()
 	state = "serve"
 	frames.clear()
 	next_frame = 0
@@ -896,6 +909,7 @@ func reset_point() -> void:
 	pose_player_swing()
 	player_prev = player.position
 	ai.position = Vector3(-serve_x,0,-3.6)
+	ai_prev = ai.position
 	shuttle.position = (player.position if owner_side == 0 else ai.position) + Vector3(0,1.23,-0.6 if owner_side == 0 else 0.6)
 	shuttle.rotation = Vector3.ZERO
 	velocity = Vector3.ZERO

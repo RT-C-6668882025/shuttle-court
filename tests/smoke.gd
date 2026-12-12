@@ -171,12 +171,12 @@ func run() -> void:
 	check(game.hit_audio.stream == game.smash_sound and game.smash_sound.data.size() > game.tap_sound.data.size(),"smash uses its own sound")
 	game.play_hit(false)
 	check(game.hit_audio.stream == game.tap_sound,"ordinary CPU contact after smash uses tap")
-	game.update_shoes(Vector3.RIGHT*4,0.016)
-	game.update_shoes(Vector3.LEFT*4,0.016)
-	check(game.shoe_delay > 0 and game.shoe_audio.position == game.player.position,"direction reversal triggers positional squeak")
+	game.shoe_audio.track(game.player.position,Vector3.RIGHT*4,0.016)
+	game.shoe_audio.track(game.player.position,Vector3.LEFT*4,0.016)
+	check(game.shoe_audio.cooldown > 0 and game.shoe_audio.position == game.player.position,"direction reversal triggers positional squeak")
 	game.reset_point()
-	game.update_shoes(Vector3.ZERO,0.016)
-	check(game.shoe_delay == 0,"point reset produces no braking sound")
+	game.shoe_audio.track(game.player.position,Vector3.ZERO,0.016)
+	check(game.shoe_audio.cooldown == 0,"point reset produces no braking sound")
 	game.menu_open = false
 	game.start_mode(0)
 	game.hit()
@@ -465,6 +465,16 @@ func run() -> void:
 				if ray.length() < lamp.spot_range and ray.angle_to(-lamp.global_basis.z) < deg_to_rad(lamp.spot_angle):
 					illuminated = true
 			check(illuminated,"court corners, net and baselines lie inside a lamp cone")
+	game.start_mode(0)
+	game.ai.position.x += 0.08
+	game._physics_process(0.02)
+	game.ai.position.x -= 0.08
+	game._physics_process(0.02)
+	check(game.opponent_shoes.playing and game.opponent_shoes.position == game.ai.position,"opponent direction change emits from far court")
+	check(game.shoe_audio.cooldown == 0,"opponent footwork leaves player cooldown independent")
+	game.reset_point()
+	game._physics_process(0.02)
+	check(not game.opponent_shoes.playing and game.opponent_shoes.previous_velocity.is_zero_approx(),"serve repositioning does not trigger footwork audio")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:
