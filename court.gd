@@ -200,7 +200,7 @@ func update_camera(dt: float) -> void:
 		return
 	camera.fov = 79.0
 	var tracking := Vector3(0,1.45,-0.25)
-	if state == "rally":
+	if state == "rally" or replay_on:
 		tracking.x = clampf(shuttle.position.x*0.20,-0.65,0.65)
 		tracking.y = clampf(1.35+shuttle.position.y*0.22,1.45,2.65)
 	var desired := Vector3(player.position.x*0.25,7.1,10.75)
@@ -498,9 +498,13 @@ func tick_replay(dt: float) -> void:
 	if replay_index >= frame_count:
 		stop_replay()
 		return
-	var index := ((replay_start+int(replay_index))%frame_count)*width
+	var current_frame := floori(replay_index)
+	var next := mini(current_frame+1,frame_count-1)
+	var first := ((replay_start+current_frame)%frame_count)*width
+	var second := ((replay_start+next)%frame_count)*width
+	var fraction := replay_index-current_frame
 	for i in range(width):
-		replay_nodes[i].transform = last_frames[index+i]
+		replay_nodes[i].transform = last_frames[first+i].interpolate_with(last_frames[second+i],fraction)
 
 func action_ready() -> bool:
 	return not menu_open and not replay_on and (state == "match" or (swing <= 0.25 and ((state == "serve" and owner_side == 0) or can_hit())))

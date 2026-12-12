@@ -199,6 +199,7 @@ func run() -> void:
 	game.reset_point()
 	check(not game.target_selected,"point reset clears placement")
 	for i in range(game.REPLAY_LIMIT+2):
+		game.player.position.x = i*0.01
 		game.player_arm.rotation.x = 0.001*i
 		game.capture_frame()
 	game.shuttle.rotation.z = 0.75
@@ -207,7 +208,12 @@ func run() -> void:
 	game.player_arm.rotation.x = -0.25
 	game.start_replay()
 	check(is_equal_approx(game.player_arm.rotation.x,0.003),"replay starts with oldest retained pose")
-	game.tick_replay((game.REPLAY_LIMIT-0.5)/(Engine.physics_ticks_per_second*0.4))
+	var replay_rate: float = Engine.physics_ticks_per_second*0.4
+	game.tick_replay(0.5/replay_rate)
+	check(is_equal_approx(game.player.position.x,0.035) and is_equal_approx(game.player_arm.rotation.x,0.0035),"slow motion interpolates position and rotation between captures")
+	game.tick_replay((game.REPLAY_LIMIT-4.0)/replay_rate)
+	check(is_equal_approx(game.player.position.x,0.01*(game.REPLAY_LIMIT-0.5)),"interpolation stays chronological across ring boundary")
+	game.tick_replay(3.0/replay_rate)
 	check(is_equal_approx(game.shuttle.rotation.z,0.75),"terminal frame includes shuttle attitude")
 	game.tick_replay(1.0)
 	check(not game.replay_on and is_equal_approx(game.player_arm.rotation.x,-0.25) and game.shuttle.rotation.is_zero_approx(),"playback restores live pose")
@@ -344,6 +350,8 @@ func run() -> void:
 	game.points[0] = game.profile.match_target-1
 	game.finish_point(0,"IN")
 	check(game.state == "match" and game.crowd_audio.playing,"audience cheers winning point")
+	game.queue_free()
+	await create_timer(0.25).timeout
 	if failed:
 		quit(1)
 		return
