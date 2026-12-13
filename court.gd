@@ -712,6 +712,20 @@ func choose_hit(i: int) -> void:
 func replay_track() -> Rect2:
 	return Rect2(80,ui.size.y-58,ui.size.x-160,8)
 
+func replay_step_button(direction: int) -> Rect2:
+	var track := replay_track()
+	var center := Vector2(track.position.x-44 if direction < 0 else track.end.x+44,track.get_center().y)
+	return Rect2(center-Vector2(26,26),Vector2(52,52))
+
+func step_replay_frame(direction: int) -> void:
+	var width := replay_nodes.size()
+	var count := floori(float(last_frames.size())/width)
+	var adjacent := ceili(replay_index)-1 if direction < 0 else floori(replay_index)+1
+	replay_index = clampi(adjacent,0,count-1)
+	replay_paused = true
+	camera_initialized = false
+	show_replay_pose(0,width,count)
+
 func draw_pad() -> void:
 	var s := ui.size
 	if replay_on:
@@ -719,6 +733,14 @@ func draw_pad() -> void:
 		var last_frame := floori(float(last_frames.size())/replay_nodes.size())-1
 		var progress := clampf(replay_index/maxi(last_frame,1),0.0,1.0)
 		var elapsed := Rect2(track.position,Vector2(track.size.x*progress,track.size.y))
+		if replay_paused:
+			for direction in [-1,1]:
+				var button := replay_step_button(direction)
+				var center := button.get_center()
+				ui.draw_rect(button,NAVY)
+				ui.draw_colored_polygon(PackedVector2Array([
+					center+Vector2(direction*9,0),center+Vector2(-direction*7,-9),center+Vector2(-direction*7,9)
+				]),WHITE)
 		ui.draw_rect(track,Color("#62747d"))
 		ui.draw_rect(elapsed,LIME)
 		ui.draw_circle(Vector2(elapsed.end.x,track.get_center().y),10,LIME)
@@ -786,7 +808,11 @@ func draw_pad() -> void:
 func pointer_menu(p: Vector2) -> bool:
 	if replay_on:
 		var track := replay_track()
-		if track.grow(20).has_point(p):
+		if replay_paused and replay_step_button(-1).has_point(p):
+			step_replay_frame(-1)
+		elif replay_paused and replay_step_button(1).has_point(p):
+			step_replay_frame(1)
+		elif track.grow(20).has_point(p):
 			var width := replay_nodes.size()
 			var frame_count := floori(float(last_frames.size())/width)
 			replay_index = clampf((p.x-track.position.x)/track.size.x,0.0,1.0)*(frame_count-1)
@@ -860,6 +886,9 @@ func _input(e: InputEvent) -> void:
 		if replay_on:
 			if e.keycode == KEY_SPACE:
 				replay_paused = not replay_paused
+				refresh_hud()
+			elif e.keycode in [KEY_LEFT,KEY_RIGHT]:
+				step_replay_frame(-1 if e.keycode == KEY_LEFT else 1)
 				refresh_hud()
 			elif e.keycode == KEY_ESCAPE:
 				stop_replay()

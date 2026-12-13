@@ -262,12 +262,26 @@ func run() -> void:
 	var paused_camera: Transform3D = game.camera.transform
 	game._physics_process(1.0)
 	check(game.replay_on and game.prompt.text.contains("已暂停") and is_equal_approx(game.replay_index,0.5) and game.camera.transform == paused_camera,"touch pauses replay at the interpolated frame")
+	var frame_tap := InputEventScreenTouch.new()
+	frame_tap.pressed = true
+	frame_tap.position = game.replay_step_button(-1).get_center()
+	game._input(frame_tap)
+	game._input(frame_tap)
+	check(game.replay_index == 0 and is_equal_approx(game.player.position.x,0.03),"back step snaps to oldest saved sample and stays there")
+	frame_tap.position = game.replay_step_button(1).get_center()
+	game._input(frame_tap)
+	check(game.replay_paused and game.replay_index == 1 and is_equal_approx(game.player.position.x,0.04),"touch advances exactly one recorded sample")
+	var seek_back := InputEventKey.new()
+	seek_back.keycode = KEY_LEFT
+	seek_back.pressed = true
+	game._input(seek_back)
+	check(game.replay_index == 0 and game.replay_paused,"keyboard frame step moves backward and holds")
 	var resume_key := InputEventKey.new()
 	resume_key.keycode = KEY_SPACE
 	resume_key.pressed = true
 	game._input(resume_key)
 	check(not game.replay_paused and game.prompt.text.contains("点此暂停"),"space resumes paused replay")
-	game.tick_replay((game.REPLAY_LIMIT-4.0)/replay_rate)
+	game.tick_replay((game.REPLAY_LIMIT-3.5)/replay_rate)
 	check(is_equal_approx(game.player.position.x,0.01*(game.REPLAY_LIMIT-0.5)),"interpolation stays chronological across ring boundary")
 	game.tick_replay(3.0/replay_rate)
 	check(is_equal_approx(game.shuttle.rotation.z,0.75),"terminal frame includes shuttle attitude")
