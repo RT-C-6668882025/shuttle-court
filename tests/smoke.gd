@@ -860,6 +860,24 @@ func run() -> void:
 	game.menu_action(15)
 	var expected_mean := float(strokes_before+7)/(rallies_before+3)
 	check(game.stats_panel.text.contains("平均 %.1f 拍" % expected_mean),"statistics screen shows weighted strokes per scored rally")
+	game.start_mode(0)
+	game.menu_action(26)
+	var format_profile = load("res://player_profile.gd").new()
+	format_profile.load_data()
+	check(format_profile.best_of_three,"singles format persists")
+	var wins_before: int = game.profile.wins
+	var losses_before: int = game.profile.losses
+	for game_winner in [1,0,0]:
+		game.points[game_winner] = game.profile.match_target-1
+		game.finish_point(game_winner,"IN")
+		game.refresh_hud()
+		if game.games_won[game_winner] == 1:
+			check(game.touch_label.text == "下一局" and game.profile.wins == wins_before and game.profile.losses == losses_before,"intermediate games award no match result")
+			game.choose_hit(0)
+			check(game.points == [0,0] and game.state == "serve" and game.owner_side == game_winner,"game winner serves the next game at love-all")
+	check(game.games_won == Vector2i(2,1) and game.profile.wins == wins_before+1 and game.profile.losses == losses_before,"deciding game awards exactly one match win")
+	game.choose_hit(0)
+	check(game.games_won == Vector2i.ZERO and game.state == "serve","rematch clears games and points")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:

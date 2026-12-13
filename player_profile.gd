@@ -21,6 +21,7 @@ var racket_kind := 0
 var tension := 24
 var shuttle_kind := 0
 var outfit := 0
+var best_of_three := false
 var match_target := 11
 var win_by_two := true
 var difficulty := 0
@@ -67,6 +68,7 @@ func load_data(path: String = PATH) -> void:
 	tension = clampi(int(c.get_value("equipment","tension",24)),20,30)
 	shuttle_kind = clampi(int(c.get_value("equipment","shuttle",0)),0,1)
 	outfit = clampi(int(c.get_value("equipment","outfit",0)),0,2)
+	best_of_three = c.get_value("settings","best_of_three",false) == true
 	match_target = 21 if int(c.get_value("settings","target",11)) == 21 else 11
 	win_by_two = c.get_value("settings","win_by_two",true) != false
 	recovery_assist = c.get_value("settings","recovery_assist",false) == true
@@ -98,6 +100,7 @@ func save_data(path: String = PATH) -> void:
 	c.set_value("equipment","tension",tension)
 	c.set_value("equipment","shuttle",shuttle_kind)
 	c.set_value("equipment","outfit",outfit)
+	c.set_value("settings","best_of_three",best_of_three)
 	c.set_value("settings","target",match_target)
 	c.set_value("settings","win_by_two",win_by_two)
 	c.set_value("settings","difficulty",difficulty)

@@ -168,7 +168,8 @@ var replay_save_label := "保存上回合"
 var training_stroke := 2
 var local_turn := 0
 var first_player_hits := 0
-var config_count := 26
+var games_won := Vector2i.ZERO
+var config_count := 27
 var recovering := false
 var stats_open := false
 var stats_panel: Label
@@ -498,7 +499,7 @@ func update_menu() -> void:
 	menu_summary.position = Vector2(ui.size.x*0.5-425,61)
 	menu_title.text = "羽毛球对决 · 玩法与设置"
 	menu_summary.text = "冠军 %d · 胜 %d / 负 %d · 经验 %d · 击球 %d · 最快 %d 公里/时" % [profile.titles,profile.wins,profile.losses,profile.xp,profile.hits,int(profile.top_speed)]
-	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if profile.first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[opponent_style],"上回合慢动作","力度：%d%%" % roundi(power*100),"返回球场","个人技术分析","胜制："+("净胜两分" if profile.win_by_two else "先到目标分"),"多球喂球："+("四角循环" if four_corner_feeds else "随机"),"击球震动："+("开" if profile.vibration_enabled else "关"),replay_save_label,"辅助回位："+("开" if profile.recovery_assist else "关"),("赛事难度：" if mode in [4,5] else "难度：")+DIFFICULTY_NAMES[match_difficulty],"生涯："+CAREER_EVENTS[mini(profile.career_victories,2)],"吊球专项","高远球专项","双人轮流多球赛"]
+	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if profile.first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[opponent_style],"上回合慢动作","力度：%d%%" % roundi(power*100),"返回球场","个人技术分析","胜制："+("净胜两分" if profile.win_by_two else "先到目标分"),"多球喂球："+("四角循环" if four_corner_feeds else "随机"),"击球震动："+("开" if profile.vibration_enabled else "关"),replay_save_label,"辅助回位："+("开" if profile.recovery_assist else "关"),("赛事难度：" if mode in [4,5] else "难度：")+DIFFICULTY_NAMES[match_difficulty],"生涯："+CAREER_EVENTS[mini(profile.career_victories,2)],"吊球专项","高远球专项","双人轮流多球赛","单打："+("三局两胜" if profile.best_of_three else "一局定胜")]
 	for i in range(config_count):
 		var l := menu_labels[i]
 		l.visible = menu_title.visible
@@ -522,12 +523,17 @@ func menu_action(i: int) -> void:
 	elif i == 9:
 		profile.outfit = (profile.outfit+1)%3
 		apply_outfit()
+	elif i == 26:
+		profile.best_of_three = not profile.best_of_three
+		if mode == 0:
+			start_mode(0)
 	elif i == 10 or i == 16:
 		if i == 10:
 			profile.match_target = 21 if profile.match_target == 11 else 11
 		else:
 			profile.win_by_two = not profile.win_by_two
 		if mode in [0,4,5]:
+			games_won = Vector2i.ZERO
 			points = [0,0]
 			owner_side = 0
 			reset_point()
@@ -576,6 +582,7 @@ func start_mode(new_mode: int, drill_stroke: int = 2) -> void:
 	crowd_audio.stop()
 	local_turn = 0
 	first_player_hits = 0
+	games_won = Vector2i.ZERO
 	mode = new_mode
 	training_stroke = drill_stroke
 	if mode == 3:
@@ -1155,6 +1162,12 @@ func hit(short_serve: bool = false) -> void:
 	if not action_ready():
 		return
 	if state == "match":
+		if mode == 0 and profile.best_of_three and games_won[owner_side] == 1:
+			points = [0,0]
+			reset_point()
+			refresh_hud()
+			return
+		games_won = Vector2i.ZERO
 		if local_turn > 0:
 			if local_turn == 1:
 				first_player_hits = training_good
@@ -1423,6 +1436,11 @@ func finish_point(winner: int, call: String) -> void:
 	last_call = str({"NET":"触网","IN":"界内","OUT":"出界","SERVICE":"发球区错误"}.get(call,call)) + (" · 你得分" if winner == 0 else " · 对手得分")
 	marker.visible = false
 	if Rules.match_won(points[winner],points[1-winner],profile.match_target,profile.win_by_two):
+		if mode == 0 and profile.best_of_three:
+			games_won[winner] += 1
+			if games_won[winner] < 2:
+				state = "match"
+				return
 		if mode == 5 and winner == 0:
 			profile.career_victories += 1
 		profile.record_match(winner == 0,mode == 4 and tournament_round == 2)
@@ -1462,6 +1480,11 @@ func refresh_hud() -> void:
 		"match":
 			prompt.text = "你赢了！" if owner_side == 0 else "对手获胜"
 			touch_label.text = "再来一局"
+	if mode == 0 and profile.best_of_three:
+		score.text = "局 %d : %d　分 %02d : %02d" % [games_won.x,games_won.y,points[0],points[1]]
+		if state == "match" and games_won[owner_side] == 1:
+			prompt.text = "你拿下本局" if owner_side == 0 else "对手拿下本局"
+			touch_label.text = "下一局"
 	if mode == 3 and state in ["serve","rally"]:
 		prompt.text = "点击蓝色区域瞄准，来球时"+Rules.NAMES[training_stroke] if owner_side == 1 else "等待落点"
 	if mode == 2 and (four_corner_feeds or local_turn > 0) and state == "serve":
