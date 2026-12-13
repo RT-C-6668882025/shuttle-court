@@ -717,8 +717,7 @@ func pointer_menu(p: Vector2) -> bool:
 		return true
 	if p.x > ui.size.x-275 and p.y < 65:
 		menu_open = true
-		stick = Vector2.ZERO
-		move_id = -1
+		release_stick()
 		update_menu()
 		refresh_hud()
 		return true
@@ -746,7 +745,20 @@ func pointer_menu(p: Vector2) -> bool:
 	ui.queue_redraw()
 	return true
 
+func release_stick() -> void:
+	move_id = -1
+	stick = Vector2.ZERO
+	ui.queue_redraw()
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED] and move_id >= 0:
+		release_stick()
+
 func _input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch and (e.canceled or not e.pressed):
+		if e.index == move_id:
+			release_stick()
+		return
 	if e is InputEventScreenTouch and e.pressed and pointer_menu(e.position):
 		return
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed and pointer_menu(e.position):
@@ -760,8 +772,7 @@ func _input(e: InputEvent) -> void:
 		if e.keycode == KEY_ESCAPE:
 			menu_open = stats_open or not menu_open
 			stats_open = false
-			stick = Vector2.ZERO
-			move_id = -1
+			release_stick()
 			update_menu()
 			refresh_hud()
 			return
@@ -783,9 +794,6 @@ func _input(e: InputEvent) -> void:
 			if e.position.x < ui.size.x*0.62 and move_id < 0:
 				move_id = e.index
 				stick_origin = e.position
-		elif e.index == move_id:
-			move_id = -1
-			stick = Vector2.ZERO
 		ui.queue_redraw()
 	elif e is InputEventScreenDrag and e.index == move_id:
 		stick = ((e.position-stick_origin)/56.0).limit_length()

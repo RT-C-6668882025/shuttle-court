@@ -76,6 +76,24 @@ func run() -> void:
 	down.pressed = false
 	game._input(down)
 	check(game.stick == Vector2.ZERO, "touch release recenters stick")
+	down.pressed = true
+	for interruption in [Node.NOTIFICATION_APPLICATION_FOCUS_OUT,Node.NOTIFICATION_APPLICATION_PAUSED]:
+		game._input(down)
+		game._input(drag)
+		var second := InputEventScreenTouch.new()
+		second.index = 1
+		second.canceled = true
+		game._input(second)
+		check(game.move_id == 0 and game.stick.x > 0,"other finger cancellation preserves joystick")
+		game.notification(interruption)
+		game._input(drag)
+		check(game.move_id == -1 and game.stick.is_zero_approx(),"interruption releases joystick and ignores stale drag")
+	game._input(down)
+	game._input(drag)
+	var canceled := down.duplicate() as InputEventScreenTouch
+	canceled.canceled = true
+	game._input(canceled)
+	check(game.move_id == -1 and game.stick.is_zero_approx(),"primary touch cancellation releases joystick")
 	game.player.position = start
 	for server_score in [0,1]:
 		game.points = [server_score,0]
