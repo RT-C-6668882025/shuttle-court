@@ -66,6 +66,7 @@ class ShoeAudio extends AudioStreamPlayer3D:
 
 var shoe_audio := ShoeAudio.new()
 var opponent_shoes := ShoeAudio.new()
+var rebound_velocity := Vector3.ZERO
 var velocity := Vector3.ZERO
 var previous_shuttle := Vector3.ZERO
 var swing_buffer := 0.0
@@ -960,6 +961,8 @@ func _physics_process(dt: float) -> void:
 		ai_legs[i].rotation.x = sin(gait+PI*i)*minf(ai_speed*0.13,0.65)
 	ai_arm.rotation.x = -sin(ai_swing*PI)*1.7
 	ai_prev = ai.position
+	if state in ["point","match"] and rebound_velocity != Vector3.ZERO:
+		step_rebound(dt)
 	match state:
 		"serve":
 			if owner_side == 1:
@@ -1025,6 +1028,7 @@ func play_hit(haptic: bool, smash: bool = false) -> void:
 		Input.vibrate_handheld(30 if smash else 20)
 
 func reset_point() -> void:
+	rebound_velocity = Vector3.ZERO
 	split_step_time = 0.0
 	recovering = false
 	player_return_kind = -1
@@ -1239,6 +1243,9 @@ func step_rally(dt: float) -> void:
 		finish_point(1-owner_side,"NET")
 		return
 	if landed:
+		# A single damped hop after the first contact. Scoring and replay keep
+		# the actual point of impact, even if the shuttle hops outside a line.
+		rebound_velocity = Vector3(velocity.x*0.15,-velocity.y*0.20,velocity.z*0.15)
 		# Include line hits even with sub-millimetre solver rounding.
 		var in_bounds := absf(next.x) <= SIDE+0.0001 and absf(next.z) <= BACK+0.0001 and (next.z < 0 if owner_side == 0 else next.z > 0)
 		if in_bounds and service_in_flight and not in_service_box(next):
@@ -1264,6 +1271,20 @@ func step_rally(dt: float) -> void:
 func in_service_box(landing: Vector3) -> bool:
 	var receiving_sign := signf(serve_x) if owner_side == 1 else -signf(serve_x)
 	return receiving_sign*landing.x >= -0.0001 and absf(landing.z) >= 1.98-0.0001
+
+func step_rebound(dt: float) -> void:
+	var origin := shuttle.position
+	var result := Flight.advance(origin,rebound_velocity,dt,profile.shuttle_kind)
+	var settling := result[0].y <= 0.06 and result[1].y <= 0
+	if settling:
+		dt = Flight.crossing_time(origin,rebound_velocity,dt,profile.shuttle_kind,Vector3.AXIS_Y,0.06)
+		result = Flight.advance(origin,rebound_velocity,dt,profile.shuttle_kind)
+	shuttle.position = result[0]
+	shuttle.basis = Flight.advance_attitude(shuttle.basis,result[1],dt)
+	rebound_velocity = result[1]
+	if settling:
+		shuttle.position.y = 0.06
+		rebound_velocity = Vector3.ZERO
 
 func stroke_training_zone() -> Rect2:
 	var left := -SIDE if drill_count % 2 == 0 else 0.4

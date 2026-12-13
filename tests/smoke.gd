@@ -152,6 +152,15 @@ func run() -> void:
 	game.dest = Vector3(4,0.06,8)
 	game.step_rally(2.0)
 	check(game.last_call.begins_with("界内") and game.shuttle.position.distance_to(Vector3(game.SIDE,0.06,game.BACK))<0.001,"actual corner landing scores despite stale aim and large timestep")
+	var impact_score: Array = game.points.duplicate()
+	var impact: Vector3 = game.shuttle.position
+	game._physics_process(0.03)
+	check(game.shuttle.position.y > impact.y and game.shuttle.position.z > impact.z,"corner shot rebounds upward and beyond the line")
+	game._physics_process(0.7)
+	var settled: Vector3 = game.shuttle.position
+	check(is_equal_approx(settled.y,0.06) and game.rebound_velocity.is_zero_approx(),"second contact dissipates rebound and stops at floor")
+	game._physics_process(0.05)
+	check(game.shuttle.position == settled and game.points == impact_score and game.last_call.begins_with("界内"),"post-point bounce does not change score or line call")
 	game.shuttle.position = Vector3(0,0.8,0.15)
 	game.launch(0,Vector3(0,0.06,-2),0.35,0)
 	game.step_rally(0.6)
