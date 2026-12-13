@@ -229,6 +229,18 @@ func run() -> void:
 	var replay_rate: float = Engine.physics_ticks_per_second*0.4
 	game.tick_replay(0.5/replay_rate)
 	check(is_equal_approx(game.player.position.x,0.035) and is_equal_approx(game.player_arm.rotation.x,0.0035),"slow motion interpolates position and rotation between captures")
+	var pause_touch := InputEventScreenTouch.new()
+	pause_touch.pressed = true
+	pause_touch.position = game.prompt.get_global_rect().get_center()
+	game._input(pause_touch)
+	var paused_camera: Transform3D = game.camera.transform
+	game._physics_process(1.0)
+	check(game.replay_on and game.prompt.text.contains("已暂停") and is_equal_approx(game.replay_index,0.5) and game.camera.transform == paused_camera,"touch pauses replay at the interpolated frame")
+	var resume_key := InputEventKey.new()
+	resume_key.keycode = KEY_SPACE
+	resume_key.pressed = true
+	game._input(resume_key)
+	check(not game.replay_paused and game.prompt.text.contains("点此暂停"),"space resumes paused replay")
 	game.tick_replay((game.REPLAY_LIMIT-4.0)/replay_rate)
 	check(is_equal_approx(game.player.position.x,0.01*(game.REPLAY_LIMIT-0.5)),"interpolation stays chronological across ring boundary")
 	game.tick_replay(3.0/replay_rate)

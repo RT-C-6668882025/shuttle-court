@@ -143,6 +143,7 @@ var last_frames: Array[Transform3D] = []
 var next_frame := 0
 var replay_start := 0
 var marker_was_visible := false
+var replay_paused := false
 var replay_on := false
 var replay_index := 0.0
 var live_camera_transform := Transform3D.IDENTITY
@@ -614,6 +615,7 @@ func start_replay() -> void:
 	marker_was_visible = marker.visible
 	marker.visible = false
 	replay_index = 0.0
+	replay_paused = false
 	replay_on = true
 	tick_replay(0)
 
@@ -626,6 +628,8 @@ func stop_replay() -> void:
 	replay_on = false
 
 func tick_replay(dt: float) -> void:
+	if replay_paused:
+		return
 	replay_index += dt*Engine.physics_ticks_per_second*0.4
 	var width := replay_nodes.size()
 	var frame_count := floori(float(last_frames.size())/width)
@@ -721,7 +725,10 @@ func draw_pad() -> void:
 
 func pointer_menu(p: Vector2) -> bool:
 	if replay_on:
-		stop_replay()
+		if prompt.get_global_rect().has_point(p):
+			replay_paused = not replay_paused
+		else:
+			stop_replay()
 		refresh_hud()
 		return true
 	if menu_open:
@@ -784,7 +791,10 @@ func _input(e: InputEvent) -> void:
 		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		if replay_on:
-			if e.keycode == KEY_ESCAPE:
+			if e.keycode == KEY_SPACE:
+				replay_paused = not replay_paused
+				refresh_hud()
+			elif e.keycode == KEY_ESCAPE:
 				stop_replay()
 				refresh_hud()
 			return
@@ -1360,7 +1370,7 @@ func refresh_hud() -> void:
 			prompt.text = "锦标赛冠军！" if owner_side == 0 else ROUND_NAMES[tournament_round]+"止步"
 			touch_label.text = "重新参赛"
 	if replay_on:
-		prompt.text = "上回合慢动作 · 点击退出"
+		prompt.text = ("已暂停 · 点此继续" if replay_paused else "慢动作 · 点此暂停")+" · 点场地退出"
 	for l in hit_labels:
 		l.visible = l.visible and not menu_open and not replay_on
 	for l in play_only_labels:
