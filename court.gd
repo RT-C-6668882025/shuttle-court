@@ -66,6 +66,8 @@ class ShoeAudio extends AudioStreamPlayer3D:
 
 var shoe_audio := ShoeAudio.new()
 var opponent_shoes := ShoeAudio.new()
+var net_cords := ShaderMaterial.new()
+var net_contact_time := 1.0
 var rebound_velocity := Vector3.ZERO
 var velocity := Vector3.ZERO
 var previous_shuttle := Vector3.ZERO
@@ -321,10 +323,16 @@ func arena() -> void:
 		box(self, Vector3(0.037,0.006,4.72), Vector3(0,0.006,z), WHITE)
 	for x in [-3.08,3.08]:
 		box(self, Vector3(0.062,1.58,0.062), Vector3(x,0.79,0), WHITE)
+	net_cords.shader = preload("res://net_cords.gdshader")
+	net_cords.set_shader_parameter("cord_color",NAVY)
 	for i in range(42):
-		box(self, Vector3(0.009,0.76,0.013), Vector3(-3.02+i*6.04/41.0,1.14,0), NAVY)
+		var strand := box(self, Vector3(0.009,0.76,0.013), Vector3(-3.02+i*6.04/41.0,1.14,0), NAVY)
+		strand.mesh.subdivide_height = 6
+		strand.material_override = net_cords
 	for i in range(7):
-		box(self, Vector3(6.11,0.010,0.013), Vector3(0,0.78+i*0.115,0), NAVY)
+		var strand := box(self, Vector3(6.11,0.010,0.013), Vector3(0,0.78+i*0.115,0), NAVY)
+		strand.mesh.subdivide_width = 41
+		strand.material_override = net_cords
 	box(self, Vector3(6.20,0.037,0.025), Vector3(0,NET,0), WHITE)
 	for x in [-9.5, 9.5]:
 		box(self, Vector3(0.22,6.5,24), Vector3(x,3.25,0), NAVY)
@@ -961,6 +969,9 @@ func _physics_process(dt: float) -> void:
 		ai_legs[i].rotation.x = sin(gait+PI*i)*minf(ai_speed*0.13,0.65)
 	ai_arm.rotation.x = -sin(ai_swing*PI)*1.7
 	ai_prev = ai.position
+	if net_contact_time < 1.0:
+		net_contact_time = minf(net_contact_time+dt,1.0)
+		net_cords.set_shader_parameter("elapsed",net_contact_time)
 	if state in ["point","match"] and rebound_velocity != Vector3.ZERO:
 		step_rebound(dt)
 	match state:
@@ -1028,6 +1039,8 @@ func play_hit(haptic: bool, smash: bool = false) -> void:
 		Input.vibrate_handheld(30 if smash else 20)
 
 func reset_point() -> void:
+	net_contact_time = 1.0
+	net_cords.set_shader_parameter("elapsed",1.0)
 	rebound_velocity = Vector3.ZERO
 	split_step_time = 0.0
 	recovering = false
@@ -1240,6 +1253,11 @@ func step_rally(dt: float) -> void:
 	shuttle.basis = Flight.advance_attitude(shuttle.basis,velocity,step,brush_rate)
 	brush_rate *= exp(-Flight.BRUSH_DECAY*step)
 	if net_fault:
+		net_contact_time = 0.0
+		net_cords.set_shader_parameter("elapsed",0.0)
+		net_cords.set_shader_parameter("contact",Vector2(next.x,next.y))
+		net_cords.set_shader_parameter("impulse",clampf(velocity.z*0.02,-0.22,0.22))
+		rebound_velocity = Vector3(velocity.x*0.08,minf(velocity.y*0.12,-0.15),-velocity.z*0.08)
 		finish_point(1-owner_side,"NET")
 		return
 	if landed:

@@ -165,6 +165,13 @@ func run() -> void:
 	game.launch(0,Vector3(0,0.06,-2),0.35,0)
 	game.step_rally(0.6)
 	check(game.last_call.begins_with("触网") and absf(game.shuttle.position.z)<0.001,"net contact precedes ground in same step")
+	var net_score: Array = game.points.duplicate()
+	var net_impact: Vector3 = game.shuttle.position
+	check(game.net_cords.get_shader_parameter("impulse") < 0 and game.net_contact_time == 0,"net receives directed impact")
+	game._physics_process(0.05)
+	check(game.shuttle.position.z > 0 and game.shuttle.position.y < net_impact.y and game.net_contact_time > 0,"net sheds shuttle onto striker side")
+	game._physics_process(1.0)
+	check(game.net_contact_time == 1.0 and is_equal_approx(game.shuttle.position.y,0.06) and game.points == net_score,"net settles and grounded shuttle does not score twice")
 	game.points = [10,0]
 	game.finish_point(0,"IN")
 	check(game.state == "match", "game ends at 11 with a two-point lead")
