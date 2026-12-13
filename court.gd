@@ -95,6 +95,8 @@ var lunge_cooldown := 0.0
 var lunge_direction := Vector2.ZERO
 var hit_labels: Array[Label] = []
 var play_only_labels: Array[Label] = []
+var preparation_side := 0.0
+var misread_side := 0.0
 var aim_bias := 0.0
 var target_selected := false
 var selected_target := Vector3.ZERO
@@ -823,9 +825,14 @@ func move_ctl(dt: float) -> void:
 	v.x += float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A))
 	v.y += float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))
 	v = v.limit_length()
+	var manual_side := v.x
 	if absf(v.x)>0.15:
 		aim_bias = v.x
 	var base_speed := 5.75 if profile.racket_kind == 2 else 5.4
+	var cue := 0.0
+	if state == "rally" and owner_side == 1 and target_selected and absf(manual_side) >= 0.5:
+		cue = signf(manual_side)
+	preparation_side = move_toward(preparation_side,cue,dt*8.0)
 	var speed := (base_speed+profile.movement_bonus)*lerpf(0.72,1.0,stamina/100.0)
 	if not v.is_zero_approx():
 		recovering = false
@@ -860,7 +867,7 @@ func pose_player_swing() -> void:
 	# The physics hit has already happened. Start at contact, then recover.
 	var extension := sin(swing*PI*0.5)
 	var side := -1.0 if backhand else 1.0
-	player_arm.rotation = Vector3(-0.4-extension*1.25,side*extension*0.55,-0.25+side*extension*1.1)
+	player_arm.rotation = Vector3(-0.4-extension*1.25,side*extension*0.55+preparation_side*(1.0-extension)*0.5,-0.25+side*extension*1.1)
 	racket.position = Vector3(0,-0.40,-0.10)
 	racket.rotation = Vector3(-0.25-extension*0.55,-side*extension*0.8,0.45-side*extension*0.35)
 
@@ -1011,6 +1018,8 @@ func reset_point() -> void:
 		player.position = Vector3(serve_x,0,3.6)
 	player.rotation.y = 0.0
 	aim_bias = 0.0
+	preparation_side = 0.0
+	misread_side = 0.0
 	swing = 0.0
 	backhand = false
 	pose_player_swing()
@@ -1075,9 +1084,13 @@ func player_return() -> void:
 	stamina = maxf(0,stamina-(7.0 if shot == 2 else 3.0))
 	play_hit(true,shot == 2)
 	var target := selected_target if target_selected else Vector3(plan.x,0.06,plan.y)
+	var deceptive := target_selected and absf(preparation_side) >= 0.8 and target.x*preparation_side < -0.7
+	var shown_side := signf(preparation_side)
 	target_selected = false
 	var transfer := RacketContact.horizontal_transfer(racket.to_local(shuttle.global_position),profile.tension)
 	launch(0,target,plan.z/lerpf(0.91,1.0,last_quality),2.12,shot == 2,false,transfer)
+	if deceptive:
+		misread_side = shown_side
 	if shot == 5:
 		brush_rate = -32.0 if backhand else 32.0
 	player_return_kind = shot
@@ -1116,6 +1129,8 @@ func smash_trail_intensity() -> float:
 func launch(side: int, target: Vector3, flight: float, hump: float, smash: bool = false, serving: bool = false, transfer: float = 1.0) -> void:
 	player_return_kind = -1
 	brush_rate = 0.0
+	misread_side = 0.0
+	preparation_side = 0.0
 	jumped_this_return = false
 	split_step_time = SPLIT_STEP_DURATION if side == 1 and not serving and jump_time <= 0.0 and lunge_time <= 0.0 else 0.0
 	recovering = profile.recovery_assist and side == 0 and not serving and mode in [0,4]
@@ -1190,7 +1205,10 @@ func step_rally(dt: float) -> void:
 	if owner_side == 0:
 		if mode in [2,3]:
 			return
-		ai.position = ai.position.move_toward(ai_receive_position,dt*float([3.8,4.0,5.3][match_difficulty]))
+		var receive_target := ai_receive_position
+		if misread_side != 0.0 and time < float([0.22,0.10,0.0][match_difficulty]):
+			receive_target.x = misread_side*2.0
+		ai.position = ai.position.move_toward(receive_target,dt*float([3.8,4.0,5.3][match_difficulty]))
 		if (not service_in_flight or in_service_box(predicted_landing)) and absf(predicted_landing.x) <= SIDE+0.0001 and absf(predicted_landing.z) <= BACK+0.0001 and velocity.y < 0 and next.z < -0.35 and next.y > 0.42 and next.y < 2.04 and Vector2(ai.position.x-next.x,ai.position.z-next.z).length() < 0.90:
 			hit_ai(false)
 			return

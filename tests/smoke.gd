@@ -680,6 +680,26 @@ func run() -> void:
 	check(game.match_difficulty == 0 and game.menu_labels[21].text == "赛事难度：简单","tournament difficulty follows the round")
 	game.start_mode(0)
 	check(game.match_difficulty == 2,"return from tournament restores preferred difficulty")
+	for level in [0,1,2]:
+		game.start_mode(0)
+		game.profile.difficulty = level
+		game.state = "rally"
+		game.owner_side = 1
+		game.selected_target = Vector3(-2.2,0.06,-5.4)
+		game.target_selected = true
+		game.stick = Vector2.RIGHT
+		game.move_ctl(0.13)
+		game.pose_player_swing()
+		check(game.player_arm.rotation.y > 0.4,"player shows right-side preparation")
+		game.stick = Vector2.ZERO
+		game.shuttle.position = game.player.position+Vector3(0.1,1.8,-0.3)
+		game.choose_hit(0)
+		game.ai.position = Vector3(0,0,-3.5)
+		game.step_rally(0.05)
+		check(game.dest.x < 0 and game.misread_side > 0,"disguised stroke retains selected opposite target")
+		check(game.ai.position.x > 0 if level < 2 else game.ai.position.x < 0,"difficulty controls initial response to feint")
+		game.step_rally(0.25)
+		check(game.ai.position.x < 0,"opponent corrects toward the observed shuttle")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:
