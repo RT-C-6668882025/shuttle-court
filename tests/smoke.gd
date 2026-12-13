@@ -700,6 +700,20 @@ func run() -> void:
 		check(game.ai.position.x > 0 if level < 2 else game.ai.position.x < 0,"difficulty controls initial response to feint")
 		game.step_rally(0.25)
 		check(game.ai.position.x < 0,"opponent corrects toward the observed shuttle")
+	game.menu_action(22)
+	for result in [1,0,0,0]:
+		var stage_before: int = mini(game.profile.career_victories,2)
+		check(game.mode == 5 and game.match_difficulty == stage_before,"career starts at saved opponent tier")
+		game.points[result] = game.profile.match_target-1
+		game.finish_point(result,"IN")
+		check(game.state == "match","career match closes on game point")
+		game.hit()
+		var progress = load("res://player_profile.gd").new()
+		progress.load_data()
+		check(game.match_difficulty == mini(progress.career_victories,2),"next career match uses persisted progress")
+	check(game.profile.career_victories == 3 and game.match_difficulty == 2,"career loss does not advance and final tier remains playable")
+	game.start_mode(0)
+	check(game.match_difficulty == game.profile.difficulty,"leaving career restores singles settings")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:

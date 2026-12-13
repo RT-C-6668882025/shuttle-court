@@ -6,6 +6,7 @@ var match_winners := PackedInt32Array([0,0,0,0,0,0,0,0])
 var net_errors := PackedInt32Array([0,0,0,0,0,0,0,0])
 var out_errors := PackedInt32Array([0,0,0,0,0,0,0,0])
 var landing_counts := PackedInt32Array([0,0,0,0,0,0])
+var career_victories := 0
 var titles := 0
 var wins := 0
 var losses := 0
@@ -48,6 +49,7 @@ func load_data(path: String = PATH) -> void:
 		shot_peaks[i] = maxf(0,float(c.get_value("shot_peaks",str(i),0.0)))
 	for zone in range(landing_counts.size()):
 		landing_counts[zone] = maxi(0,int(c.get_value("landing_counts",str(zone),0)))
+	career_victories = maxi(0,int(c.get_value("career","career_victories",0)))
 	titles = maxi(0,int(c.get_value("career","titles",0)))
 	wins = maxi(0,int(c.get_value("career","wins",0)))
 	losses = maxi(0,int(c.get_value("career","losses",0)))
@@ -75,6 +77,7 @@ func save_data(path: String = PATH) -> void:
 		c.set_value("shot_peaks",str(i),shot_peaks[i])
 	for zone in range(landing_counts.size()):
 		c.set_value("landing_counts",str(zone),landing_counts[zone])
+	c.set_value("career","career_victories",career_victories)
 	c.set_value("career","titles",titles)
 	c.set_value("career","wins",wins)
 	c.set_value("career","losses",losses)

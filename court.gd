@@ -121,12 +121,18 @@ var fastest := 0.0
 var drill_count := 0
 const ROUND_NAMES := ["八强赛","半决赛","决赛"]
 const ROUND_STYLES := [0,2,1]
+const CAREER_EVENTS := ["市级选拔","省级挑战","全国公开赛"]
+var career_stage := 0
 var tournament_round := 0
 var match_difficulty: int:
 	get:
+		if mode == 5:
+			return career_stage
 		return tournament_round if mode == 4 else profile.difficulty
 var opponent_style: int:
 	get:
+		if mode == 5:
+			return ROUND_STYLES[career_stage]
 		return ROUND_STYLES[tournament_round] if mode == 4 else profile.ai_style
 var training_good := 0
 var last_quality := 1.0
@@ -152,7 +158,7 @@ const FEED_NAMES := ["左前场","右后场","右前场","左后场"]
 var four_corner_feeds := false
 const REPLAY_PATH := "user://saved_rally_v1.bin"
 var replay_save_label := "保存上回合"
-var config_count := 22
+var config_count := 23
 var recovering := false
 var stats_open := false
 var stats_panel: Label
@@ -460,7 +466,7 @@ func update_menu() -> void:
 	menu_summary.position = Vector2(ui.size.x*0.5-425,61)
 	menu_title.text = "羽毛球对决 · 玩法与设置"
 	menu_summary.text = "冠军 %d · 胜 %d / 负 %d · 经验 %d · 击球 %d · 最快 %d 公里/时" % [profile.titles,profile.wins,profile.losses,profile.xp,profile.hits,int(profile.top_speed)]
-	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if profile.first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[opponent_style],"上回合慢动作","力度：%d%%" % roundi(power*100),"返回球场","个人技术分析","胜制："+("净胜两分" if profile.win_by_two else "先到目标分"),"多球喂球："+("四角循环" if four_corner_feeds else "随机"),"击球震动："+("开" if profile.vibration_enabled else "关"),replay_save_label,"辅助回位："+("开" if profile.recovery_assist else "关"),("赛事难度：" if mode == 4 else "难度：")+DIFFICULTY_NAMES[match_difficulty]]
+	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if profile.first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[opponent_style],"上回合慢动作","力度：%d%%" % roundi(power*100),"返回球场","个人技术分析","胜制："+("净胜两分" if profile.win_by_two else "先到目标分"),"多球喂球："+("四角循环" if four_corner_feeds else "随机"),"击球震动："+("开" if profile.vibration_enabled else "关"),replay_save_label,"辅助回位："+("开" if profile.recovery_assist else "关"),("赛事难度：" if mode in [4,5] else "难度：")+DIFFICULTY_NAMES[match_difficulty],"生涯："+CAREER_EVENTS[mini(profile.career_victories,2)]]
 	for i in range(config_count):
 		var l := menu_labels[i]
 		l.visible = menu_title.visible
@@ -489,11 +495,11 @@ func menu_action(i: int) -> void:
 			profile.match_target = 21 if profile.match_target == 11 else 11
 		else:
 			profile.win_by_two = not profile.win_by_two
-		if mode in [0,4]:
+		if mode in [0,4,5]:
 			points = [0,0]
 			owner_side = 0
 			reset_point()
-	elif i == 11 and mode != 4:
+	elif i == 11 and mode not in [4,5]:
 		profile.ai_style = (profile.ai_style+1)%3
 	elif i == 12:
 		menu_open = false
@@ -508,7 +514,9 @@ func menu_action(i: int) -> void:
 		four_corner_feeds = not four_corner_feeds
 	elif i == 18:
 		profile.vibration_enabled = not profile.vibration_enabled
-	elif i == 21 and mode != 4:
+	elif i == 22:
+		start_mode(5)
+	elif i == 21 and mode not in [4,5]:
 		profile.difficulty = (profile.difficulty+1)%3
 	elif i == 20:
 		profile.recovery_assist = not profile.recovery_assist
@@ -528,6 +536,7 @@ func cycle_power() -> void:
 func start_mode(new_mode: int) -> void:
 	crowd_audio.stop()
 	mode = new_mode
+	career_stage = mini(profile.career_victories,2)
 	menu_open = false
 	replay_on = false
 	points = [0,0]
@@ -786,7 +795,7 @@ func _input(e: InputEvent) -> void:
 		return
 	if e is InputEventScreenTouch:
 		if e.pressed:
-			if mode != 4 and e.position.x < 230 and e.position.y < 70:
+			if mode not in [4,5] and e.position.x < 230 and e.position.y < 70:
 				menu_action(21)
 				return
 			for i in range(4):
@@ -817,7 +826,7 @@ func _input(e: InputEvent) -> void:
 		elif e.keycode == KEY_Q and state == "rally":
 			cycle_power()
 			refresh_hud()
-		elif e.keycode == KEY_F2 and mode != 4:
+		elif e.keycode == KEY_F2 and mode not in [4,5]:
 			menu_action(21)
 
 func move_ctl(dt: float) -> void:
@@ -1051,6 +1060,7 @@ func hit(short_serve: bool = false) -> void:
 	if not action_ready():
 		return
 	if state == "match":
+		career_stage = mini(profile.career_victories,2)
 		if mode == 4 and owner_side == 0 and tournament_round < 2:
 			tournament_round += 1
 		else:
@@ -1133,8 +1143,8 @@ func launch(side: int, target: Vector3, flight: float, hump: float, smash: bool 
 	preparation_side = 0.0
 	jumped_this_return = false
 	split_step_time = SPLIT_STEP_DURATION if side == 1 and not serving and jump_time <= 0.0 and lunge_time <= 0.0 else 0.0
-	recovering = profile.recovery_assist and side == 0 and not serving and mode in [0,4]
-	service_in_flight = serving and mode in [0,4]
+	recovering = profile.recovery_assist and side == 0 and not serving and mode in [0,4,5]
+	service_in_flight = serving and mode in [0,4,5]
 	state = "rally"
 	rally_hits += 1
 	longest_rally = maxi(longest_rally,rally_hits)
@@ -1228,7 +1238,7 @@ func smash_training_zone() -> Rect2:
 func finish_point(winner: int, call: String) -> void:
 	if player_return_kind >= 0:
 		if call == "IN":
-			if winner == 0 and mode in [0,4]:
+			if winner == 0 and mode in [0,4,5]:
 				profile.match_winners[player_return_kind] += 1
 			var depth_band := clampi(floori(-shuttle.position.z*3.0/BACK),0,2)
 			var column := 0 if shuttle.position.x < 0 else 1
@@ -1273,6 +1283,8 @@ func finish_point(winner: int, call: String) -> void:
 	last_call = str({"NET":"触网","IN":"界内","OUT":"出界","SERVICE":"发球区错误"}.get(call,call)) + (" · 你得分" if winner == 0 else " · 对手得分")
 	marker.visible = false
 	if Rules.match_won(points[winner],points[1-winner],profile.match_target,profile.win_by_two):
+		if mode == 5 and winner == 0:
+			profile.career_victories += 1
 		profile.record_match(winner == 0,mode == 4 and tournament_round == 2)
 		state = "match"
 		return
@@ -1283,6 +1295,8 @@ func refresh_hud() -> void:
 	score.text = "你  %02d : %02d  对手" % points
 	if mode in [1,2,3]:
 		score.text = "训练 %d 球 · 命中 %d" % [drill_count,training_good]
+	elif mode == 5:
+		score.text = "%s · %02d : %02d" % [CAREER_EVENTS[career_stage],points[0],points[1]]
 	elif mode == 4:
 		score.text = "%s · %s型 · %02d : %02d" % [ROUND_NAMES[tournament_round],Rules.STYLES[opponent_style],points[0],points[1]]
 	shot_label.text = "玩法 / 设置"
