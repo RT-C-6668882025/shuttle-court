@@ -883,6 +883,22 @@ func run() -> void:
 	game.choose_hit(0)
 	check(game.completed_game_scores.is_empty(),"rematch clears score history")
 	check(game.games_won == Vector2i.ZERO and game.state == "serve","rematch clears games and points")
+	game.start_mode(0)
+	game.profile.difficulty = 1
+	for parity in [0,1]:
+		for receiver_depth in [2.5,5.5]:
+			game.points = [0,parity]
+			game.owner_side = 1
+			game.reset_point()
+			game.player.position.z = receiver_depth
+			game.hit_ai(true)
+			var expected_depth := 2.20 if receiver_depth > 3.8 else 5.85
+			check(is_equal_approx(game.dest.z,expected_depth),"competitive serve targets space beyond receiver's reach")
+			for frame in range(150):
+				game.step_rally(1.0/60.0)
+				if game.state != "rally":
+					break
+			check(game.points[1] == parity+1 and game.last_call.contains("界内"),"adaptive serve clears net and lands in diagonal service box")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:

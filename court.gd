@@ -1240,7 +1240,11 @@ func hit_ai(serving: bool) -> void:
 	var flight := float([2.12,1.74,1.48][match_difficulty])
 	var stroke := 0
 	if serving:
-		if mode == 2 and (four_corner_feeds or local_turn > 0):
+		if mode in [0,4,5] and match_difficulty > 0:
+			var short_serve := player.position.z > 3.8
+			target.y = 2.20 if short_serve else 5.85
+			flight = 1.22 if short_serve else 1.80
+		elif mode == 2 and (four_corner_feeds or local_turn > 0):
 			target = FEED_CORNERS[drill_count % FEED_CORNERS.size()]
 		elif mode == 2:
 			target = Vector2(randf_range(-2.0,2.0),randf_range(2.5,6.0))
