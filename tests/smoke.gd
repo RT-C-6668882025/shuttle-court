@@ -157,12 +157,15 @@ func run() -> void:
 	game.dest = Vector3(4,0.06,8)
 	game.step_rally(2.0)
 	check(game.last_call.begins_with("界内") and game.shuttle.position.distance_to(Vector3(game.SIDE,0.06,game.BACK))<0.001,"actual corner landing scores despite stale aim and large timestep")
+	check(game.surface_audio.stream == game.floor_sound and game.surface_audio.position == game.shuttle.position,"first ground impact plays floor sound at the actual line")
+	var first_impact_db: float = game.surface_audio.volume_db
 	var impact_score: Array = game.points.duplicate()
 	var impact: Vector3 = game.shuttle.position
 	game._physics_process(0.03)
 	check(game.shuttle.position.y > impact.y and game.shuttle.position.z > impact.z,"corner shot rebounds upward and beyond the line")
 	game._physics_process(0.7)
 	var settled: Vector3 = game.shuttle.position
+	check(game.surface_audio.position == settled and game.surface_audio.volume_db < first_impact_db,"weaker second bounce is quieter at the new floor contact")
 	check(is_equal_approx(settled.y,0.06) and game.rebound_velocity.is_zero_approx(),"second contact dissipates rebound and stops at floor")
 	game._physics_process(0.05)
 	check(game.shuttle.position == settled and game.points == impact_score and game.last_call.begins_with("界内"),"post-point bounce does not change score or line call")
@@ -170,6 +173,7 @@ func run() -> void:
 	game.launch(0,Vector3(0,0.06,-2),0.35,0)
 	game.step_rally(0.6)
 	check(game.last_call.begins_with("触网") and absf(game.shuttle.position.z)<0.001,"net contact precedes ground in same step")
+	check(game.surface_audio.stream == game.net_sound and game.surface_audio.position == game.shuttle.position,"net impact selects a distinct sound at the mesh")
 	var net_score: Array = game.points.duplicate()
 	var net_impact: Vector3 = game.shuttle.position
 	check(game.net_cords.get_shader_parameter("impulse") < 0 and game.net_contact_time == 0,"net receives directed impact")

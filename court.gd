@@ -156,6 +156,9 @@ var player_return_kind := -1
 var brush_rate := 0.0
 var smash_in_flight := false
 var trail: Array[Vector3] = []
+var surface_audio := AudioStreamPlayer3D.new()
+var floor_sound: AudioStreamWAV
+var net_sound: AudioStreamWAV
 var hit_audio := AudioStreamPlayer3D.new()
 const FEED_CORNERS := [Vector2(-2,2.1),Vector2(2,5.9),Vector2(2,2.1),Vector2(-2,5.9)]
 const FEED_NAMES := ["左前场","右后场","右前场","左后场"]
@@ -1028,6 +1031,9 @@ func build_sound() -> void:
 	tap_sound = court_sound("tap",0.05)
 	smash_sound = court_sound("smash",0.14)
 	add_child(hit_audio)
+	floor_sound = court_sound("floor",0.09)
+	net_sound = court_sound("net",0.065)
+	add_child(surface_audio)
 	shoe_audio.stream = court_sound("shoe",0.12)
 	shoe_audio.volume_db = -8.0
 	add_child(shoe_audio)
@@ -1054,6 +1060,10 @@ func court_sound(kind: String, seconds: float) -> AudioStreamWAV:
 		if kind == "smash":
 			wave = (0.65*noise.randf_range(-1.0,1.0)*exp(-110*t)
 					+ 0.35*sin(TAU*(740*t-1200*t*t))*exp(-34*t))
+		elif kind == "floor":
+			wave = (0.65*sin(TAU*285*t)+0.25*sin(TAU*840*t))*exp(-68*t)
+		elif kind == "net":
+			wave = (0.4*noise.randf_range(-1,1)+0.18*sin(TAU*145*t))*exp(-90*t)
 		elif kind == "crowd":
 			murmur = lerpf(murmur,noise.randf_range(-1,1),0.24)
 			var voices := sin(TAU*(330*t+38*t*t))+0.6*sin(TAU*(435*t-24*t*t))
@@ -1063,6 +1073,12 @@ func court_sound(kind: String, seconds: float) -> AudioStreamWAV:
 		data.encode_s16(i*2,roundi(clampf(wave,-1.0,1.0)*32767.0))
 	wav.data = data
 	return wav
+
+func play_surface_contact(sound: AudioStreamWAV, normal_speed: float) -> void:
+	surface_audio.position = shuttle.position
+	surface_audio.stream = sound
+	surface_audio.volume_db = lerpf(-26,-4,clampf(normal_speed/10.0,0.0,1.0))
+	surface_audio.play()
 
 func play_hit(haptic: bool, smash: bool = false) -> void:
 	hit_audio.position = shuttle.position
@@ -1289,6 +1305,7 @@ func step_rally(dt: float) -> void:
 	shuttle.basis = Flight.advance_attitude(shuttle.basis,velocity,step,brush_rate)
 	brush_rate *= exp(-Flight.BRUSH_DECAY*step)
 	if net_fault:
+		play_surface_contact(net_sound,absf(velocity.z))
 		net_contact_time = 0.0
 		net_cords.set_shader_parameter("elapsed",0.0)
 		net_cords.set_shader_parameter("contact",Vector2(next.x,next.y))
@@ -1297,6 +1314,7 @@ func step_rally(dt: float) -> void:
 		finish_point(1-owner_side,"NET")
 		return
 	if landed:
+		play_surface_contact(floor_sound,absf(velocity.y))
 		# A single damped hop after the first contact. Scoring and replay keep
 		# the actual point of impact, even if the shuttle hops outside a line.
 		rebound_velocity = Vector3(velocity.x*0.15,-velocity.y*0.20,velocity.z*0.15)
@@ -1338,6 +1356,7 @@ func step_rebound(dt: float) -> void:
 	rebound_velocity = result[1]
 	if settling:
 		shuttle.position.y = 0.06
+		play_surface_contact(floor_sound,absf(rebound_velocity.y))
 		rebound_velocity = Vector3.ZERO
 
 func stroke_training_zone() -> Rect2:
