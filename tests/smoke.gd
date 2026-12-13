@@ -707,7 +707,18 @@ func run() -> void:
 		game.points[result] = game.profile.match_target-1
 		game.finish_point(result,"IN")
 		check(game.state == "match","career match closes on game point")
-		game.hit()
+		game.refresh_hud()
+		if result == 1:
+			check(game.prompt.text.contains("失利") and game.touch_label.text == "再次挑战","career loss offers a rematch")
+		elif stage_before < 2:
+			check(game.prompt.text == "晋级"+game.CAREER_EVENTS[stage_before+1] and game.touch_label.text == "下一站","career win names the next event")
+		else:
+			check(game.prompt.text.contains("冠军") and game.touch_label.text == "再战公开赛","national final shows title")
+		var continue_touch := InputEventScreenTouch.new()
+		continue_touch.pressed = true
+		continue_touch.position = game.hit_center(0)
+		game._input(continue_touch)
+		check(game.state == "serve","career result button starts the next game")
 		var progress = load("res://player_profile.gd").new()
 		progress.load_data()
 		check(game.match_difficulty == mini(progress.career_victories,2),"next career match uses persisted progress")

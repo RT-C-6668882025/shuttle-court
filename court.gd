@@ -1330,6 +1330,16 @@ func refresh_hud() -> void:
 		prompt.text = "等待落点"
 	if mode in [2,3] and state == "match":
 		prompt.text = "训练完成 · %d / %d 命中" % [training_good,drill_count]
+	if mode == 5 and state == "match":
+		if owner_side != 0:
+			prompt.text = CAREER_EVENTS[career_stage]+"失利"
+			touch_label.text = "再次挑战"
+		elif career_stage+1 < CAREER_EVENTS.size():
+			prompt.text = "晋级"+CAREER_EVENTS[career_stage+1]
+			touch_label.text = "下一站"
+		else:
+			prompt.text = CAREER_EVENTS[career_stage]+"冠军！"
+			touch_label.text = "再战公开赛"
 	if mode == 4 and state == "match":
 		if owner_side == 0 and tournament_round < 2:
 			prompt.text = "晋级" + ROUND_NAMES[tournament_round+1]
