@@ -305,7 +305,7 @@ func run() -> void:
 	for i in range(20):
 		game.shuttle.position = Vector3(0,2.8,2.0)
 		game.shot = 0 if i == 2 else 2
-		var zone: Rect2 = game.smash_training_zone()
+		var zone: Rect2 = game.stroke_training_zone()
 		var landing := zone.get_center()
 		check((landing.x < 0) == (i%2 == 0),"smash target alternates")
 		if i == 1:
@@ -725,6 +725,27 @@ func run() -> void:
 	check(game.profile.career_victories == 3 and game.match_difficulty == 2,"career loss does not advance and final tier remains playable")
 	game.start_mode(0)
 	check(game.match_difficulty == game.profile.difficulty,"leaving career restores singles settings")
+	game.menu_action(23)
+	check(game.mode == 3 and game.prompt.text.contains("吊球"),"drop drill opens with the requested stroke")
+	for attempt in range(3):
+		game.reset_point()
+		game.hit_ai(true)
+		game.swing = 0
+		game.shuttle.position = game.player.position+Vector3(0.1,2.6,-0.2)
+		game.previous_shuttle = game.shuttle.position
+		var zone: Rect2 = game.stroke_training_zone()
+		check(zone.end.y == 0.0 and zone.position.y >= -2.0,"drop drill targets the forecourt")
+		var spot := zone.get_center()
+		game.selected_target = Vector3(spot.x,0.06,spot.y if attempt != 2 else -4.2)
+		game.target_selected = true
+		game.choose_hit(0 if attempt == 1 else 1)
+		for tick in range(300):
+			if game.state != "rally":
+				break
+			game.step_rally(1.0/120)
+		check(game.drill_count == attempt+1 and game.training_good == 1,"drop drill credits only correct stroke and actual forecourt landing")
+	game.menu_action(3)
+	check(game.training_stroke == 2 and game.stroke_training_zone().end.y < -1.9,"smash drill restores its own stroke and target")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:
