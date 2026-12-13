@@ -279,7 +279,21 @@ func run() -> void:
 		check(is_equal_approx(reopened.camera.fov,95.0 if first_person_view else 79.0),"restored view uses selected field of view on its first frame")
 		reopened.start_replay()
 		check(reopened.replay_on and is_equal_approx(reopened.player_arm.rotation.x,0.003),"saved replay starts on oldest retained frame after restart")
-		reopened.tick_replay((game.REPLAY_LIMIT-1.0)/replay_rate)
+		var track: Rect2 = reopened.replay_track()
+		var seek := InputEventScreenTouch.new()
+		seek.pressed = true
+		seek.position = Vector2(track.end.x+5,track.get_center().y)
+		reopened._input(seek)
+		reopened._physics_process(0.5)
+		check(reopened.replay_on and reopened.replay_paused and reopened.replay_index == game.REPLAY_LIMIT-1,"tap seeks to saved final frame and holds it")
+		seek.position.x = track.position.x-5
+		reopened._input(seek)
+		check(is_equal_approx(reopened.player_arm.rotation.x,0.003),"seek backwards reaches oldest frame of wrapped recording")
+		seek.position.x = track.get_center().x
+		reopened._input(seek)
+		check(is_equal_approx(reopened.player.position.x,(3.0+(game.REPLAY_LIMIT-1)*0.5)*0.01),"midpoint selects interpolated chronological pose")
+		reopened._input(resume_key)
+		reopened.tick_replay((game.REPLAY_LIMIT-1.0)*0.5/replay_rate)
 		check(is_equal_approx(reopened.shuttle.rotation.z,0.75),"saved replay preserves terminal attitude")
 		reopened.free()
 		game.player.position.x = -2.0

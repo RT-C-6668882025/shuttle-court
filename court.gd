@@ -664,6 +664,9 @@ func tick_replay(dt: float) -> void:
 	if replay_index >= frame_count:
 		stop_replay()
 		return
+	show_replay_pose(dt,width,frame_count)
+
+func show_replay_pose(dt: float,width: int,frame_count: int) -> void:
 	var current_frame := floori(replay_index)
 	var next := mini(current_frame+1,frame_count-1)
 	var first := ((replay_start+current_frame)%frame_count)*width
@@ -687,9 +690,19 @@ func choose_hit(i: int) -> void:
 	shot = (i+shot_bank*4) if state == "rally" else 0
 	hit(state == "serve" and i == 1)
 
+func replay_track() -> Rect2:
+	return Rect2(80,ui.size.y-58,ui.size.x-160,8)
+
 func draw_pad() -> void:
 	var s := ui.size
 	if replay_on:
+		var track := replay_track()
+		var last_frame := floori(float(last_frames.size())/replay_nodes.size())-1
+		var progress := clampf(replay_index/maxi(last_frame,1),0.0,1.0)
+		var elapsed := Rect2(track.position,Vector2(track.size.x*progress,track.size.y))
+		ui.draw_rect(track,Color("#62747d"))
+		ui.draw_rect(elapsed,LIME)
+		ui.draw_circle(Vector2(elapsed.end.x,track.get_center().y),10,LIME)
 		return
 	if menu_open:
 		ui.draw_rect(Rect2(Vector2.ZERO,s),Color("#14232f"))
@@ -753,7 +766,15 @@ func draw_pad() -> void:
 
 func pointer_menu(p: Vector2) -> bool:
 	if replay_on:
-		if prompt.get_global_rect().has_point(p):
+		var track := replay_track()
+		if track.grow(20).has_point(p):
+			var width := replay_nodes.size()
+			var frame_count := floori(float(last_frames.size())/width)
+			replay_index = clampf((p.x-track.position.x)/track.size.x,0.0,1.0)*(frame_count-1)
+			replay_paused = true
+			camera_initialized = false
+			show_replay_pose(0,width,frame_count)
+		elif prompt.get_global_rect().has_point(p):
 			replay_paused = not replay_paused
 		else:
 			stop_replay()
@@ -1450,7 +1471,7 @@ func refresh_hud() -> void:
 			prompt.text = "锦标赛冠军！" if owner_side == 0 else ROUND_NAMES[tournament_round]+"止步"
 			touch_label.text = "重新参赛"
 	if replay_on:
-		prompt.text = ("已暂停 · 点此继续" if replay_paused else "慢动作 · 点此暂停")+" · 点场地退出"
+		prompt.text = ("已暂停 · 点此继续" if replay_paused else "慢动作 · 点此暂停")+" · 点进度条定位 · 点场地退出"
 	for l in hit_labels:
 		l.visible = l.visible and not menu_open and not replay_on
 	for l in play_only_labels:
