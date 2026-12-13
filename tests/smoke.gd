@@ -762,6 +762,33 @@ func run() -> void:
 			check(game.drill_count == attempt+1 and game.training_good == 1,"drill credits only requested stroke and actual target landing")
 	game.menu_action(3)
 	check(game.training_stroke == 2 and game.stroke_training_zone().end.y < -1.9,"smash drill restores its own stroke and target")
+	game.menu_action(25)
+	var feeds: Array[Vector3] = []
+	for turn in [1,2]:
+		check(game.local_turn == turn and game.training_good == 0 and game.drill_count == 0,"each local player starts a fresh round")
+		for ball in range(20):
+			game.hit_ai(true)
+			if turn == 1:
+				feeds.append(game.dest)
+			else:
+				check(game.dest.is_equal_approx(feeds[ball]),"both local players get the same feed sequence")
+			game.owner_side = 0 if ball < turn else 1
+			game.finish_point(game.owner_side,"IN")
+			if ball < 19:
+				game.reset_point()
+		game.refresh_hud()
+		check(game.state == "match" and game.training_good == turn,"local player closes round after 20 feeds")
+		if turn == 1:
+			check(game.prompt.text.contains("交给玩家 2"),"first result waits for player handoff")
+		else:
+			check(game.prompt.text.contains("1 : 2") and game.prompt.text.contains("玩家 2 胜"),"final compares independent player scores")
+		var next_turn := InputEventScreenTouch.new()
+		next_turn.pressed = true
+		next_turn.position = game.hit_center(0)
+		game._input(next_turn)
+	check(game.local_turn == 1 and game.first_player_hits == 0,"rematch clears both scores")
+	game.menu_action(2)
+	check(game.local_turn == 0,"ordinary multifeed exits the local competition")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:

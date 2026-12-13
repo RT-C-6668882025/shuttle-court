@@ -160,7 +160,9 @@ var four_corner_feeds := false
 const REPLAY_PATH := "user://saved_rally_v1.bin"
 var replay_save_label := "保存上回合"
 var training_stroke := 2
-var config_count := 25
+var local_turn := 0
+var first_player_hits := 0
+var config_count := 26
 var recovering := false
 var stats_open := false
 var stats_panel: Label
@@ -468,7 +470,7 @@ func update_menu() -> void:
 	menu_summary.position = Vector2(ui.size.x*0.5-425,61)
 	menu_title.text = "羽毛球对决 · 玩法与设置"
 	menu_summary.text = "冠军 %d · 胜 %d / 负 %d · 经验 %d · 击球 %d · 最快 %d 公里/时" % [profile.titles,profile.wins,profile.losses,profile.xp,profile.hits,int(profile.top_speed)]
-	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if profile.first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[opponent_style],"上回合慢动作","力度：%d%%" % roundi(power*100),"返回球场","个人技术分析","胜制："+("净胜两分" if profile.win_by_two else "先到目标分"),"多球喂球："+("四角循环" if four_corner_feeds else "随机"),"击球震动："+("开" if profile.vibration_enabled else "关"),replay_save_label,"辅助回位："+("开" if profile.recovery_assist else "关"),("赛事难度：" if mode in [4,5] else "难度：")+DIFFICULTY_NAMES[match_difficulty],"生涯："+CAREER_EVENTS[mini(profile.career_victories,2)],"吊球专项","高远球专项"]
+	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if profile.first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[opponent_style],"上回合慢动作","力度：%d%%" % roundi(power*100),"返回球场","个人技术分析","胜制："+("净胜两分" if profile.win_by_two else "先到目标分"),"多球喂球："+("四角循环" if four_corner_feeds else "随机"),"击球震动："+("开" if profile.vibration_enabled else "关"),replay_save_label,"辅助回位："+("开" if profile.recovery_assist else "关"),("赛事难度：" if mode in [4,5] else "难度：")+DIFFICULTY_NAMES[match_difficulty],"生涯："+CAREER_EVENTS[mini(profile.career_victories,2)],"吊球专项","高远球专项","双人轮流多球赛"]
 	for i in range(config_count):
 		var l := menu_labels[i]
 		l.visible = menu_title.visible
@@ -516,6 +518,9 @@ func menu_action(i: int) -> void:
 		four_corner_feeds = not four_corner_feeds
 	elif i == 18:
 		profile.vibration_enabled = not profile.vibration_enabled
+	elif i == 25:
+		start_mode(2)
+		local_turn = 1
 	elif i == 24:
 		start_mode(3,0)
 	elif i == 23:
@@ -541,6 +546,8 @@ func cycle_power() -> void:
 
 func start_mode(new_mode: int, drill_stroke: int = 2) -> void:
 	crowd_audio.stop()
+	local_turn = 0
+	first_player_hits = 0
 	mode = new_mode
 	training_stroke = drill_stroke
 	if mode == 3:
@@ -1041,7 +1048,7 @@ func reset_point() -> void:
 	trail.clear()
 	rally_hits = 0
 	serve_x = 0.85 if points[owner_side] % 2 == 0 else -0.85
-	if mode != 2 or not four_corner_feeds or drill_count == 0:
+	if mode != 2 or (not four_corner_feeds and local_turn == 0) or drill_count == 0:
 		player.position = Vector3(serve_x,0,3.6)
 	player.rotation.y = 0.0
 	aim_bias = 0.0
@@ -1078,6 +1085,15 @@ func hit(short_serve: bool = false) -> void:
 	if not action_ready():
 		return
 	if state == "match":
+		if local_turn > 0:
+			if local_turn == 1:
+				first_player_hits = training_good
+				local_turn = 2
+			else:
+				first_player_hits = 0
+				local_turn = 1
+			stamina = 100.0
+			release_stick()
 		career_stage = mini(profile.career_victories,2)
 		if mode == 4 and owner_side == 0 and tournament_round < 2:
 			tournament_round += 1
@@ -1134,7 +1150,7 @@ func hit_ai(serving: bool) -> void:
 	var flight := float([2.12,1.74,1.48][match_difficulty])
 	var stroke := 0
 	if serving:
-		if mode == 2 and four_corner_feeds:
+		if mode == 2 and (four_corner_feeds or local_turn > 0):
 			target = FEED_CORNERS[drill_count % FEED_CORNERS.size()]
 		elif mode == 2:
 			target = Vector2(randf_range(-2.0,2.0),randf_range(2.5,6.0))
@@ -1346,12 +1362,22 @@ func refresh_hud() -> void:
 			touch_label.text = "再来一局"
 	if mode == 3 and state in ["serve","rally"]:
 		prompt.text = "点击蓝色区域瞄准，来球时"+Rules.NAMES[training_stroke] if owner_side == 1 else "等待落点"
-	if mode == 2 and four_corner_feeds and state == "serve":
+	if mode == 2 and (four_corner_feeds or local_turn > 0) and state == "serve":
 		prompt.text = "准备接第 %d 球 · %s" % [drill_count+1,FEED_NAMES[drill_count % FEED_NAMES.size()]]
 	if mode == 2 and state == "rally" and owner_side == 0:
 		prompt.text = "等待落点"
 	if mode in [2,3] and state == "match":
 		prompt.text = "训练完成 · %d / %d 命中" % [training_good,drill_count]
+	if local_turn > 0:
+		score.text = "玩家 %d · 已打 %d 球 · 命中 %d" % [local_turn,drill_count,training_good]
+		if state == "match":
+			if local_turn == 1:
+				prompt.text = "玩家 1 命中 %d 球 · 请将设备交给玩家 2" % training_good
+				touch_label.text = "玩家 2 开始"
+			else:
+				var result := "平局" if training_good == first_player_hits else ("玩家 2 胜" if training_good > first_player_hits else "玩家 1 胜")
+				prompt.text = "玩家 1　%d : %d　玩家 2 · %s" % [first_player_hits,training_good,result]
+				touch_label.text = "重新比赛"
 	if mode == 5 and state == "match":
 		if owner_side != 0:
 			prompt.text = CAREER_EVENTS[career_stage]+"失利"
