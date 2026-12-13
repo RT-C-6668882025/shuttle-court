@@ -444,9 +444,9 @@ func menu_rect(i: int) -> Rect2:
 func update_menu() -> void:
 	stats_panel.visible = menu_open and stats_open
 	if stats_panel.visible:
-		var rows := PackedStringArray(["运动员等级 %d　移动加成 +%.2f 米/秒　体力恢复 %.2f/秒" % [profile.athlete_level,profile.movement_bonus,profile.recovery_rate], "回球次数  ·  最高初速（公里/时）  ·  触网 / 出界"])
+		var rows := PackedStringArray(["运动员等级 %d　移动加成 +%.2f 米/秒　体力恢复 %.2f/秒" % [profile.athlete_level,profile.movement_bonus,profile.recovery_rate], "回球次数  ·  最高初速（公里/时）  ·  触网 / 出界  ·  比赛直接得分"])
 		for i in range(Rules.NAMES.size()):
-			rows.append("%s    %d 次    %.1f    %d / %d" % [Rules.NAMES[i],profile.shot_counts[i],profile.shot_peaks[i],profile.net_errors[i],profile.out_errors[i]])
+			rows.append("%s    %d 次    %.1f    %d / %d    %d" % [Rules.NAMES[i],profile.shot_counts[i],profile.shot_peaks[i],profile.net_errors[i],profile.out_errors[i],profile.match_winners[i]])
 		var landings: PackedInt32Array = profile.landing_counts
 		rows.append("界内回球落点（左 / 右）　前场 %d / %d　中场 %d / %d　后场 %d / %d" % Array(landings))
 		rows.append("点任意位置返回")
@@ -1200,6 +1200,8 @@ func smash_training_zone() -> Rect2:
 func finish_point(winner: int, call: String) -> void:
 	if player_return_kind >= 0:
 		if call == "IN":
+			if winner == 0 and mode in [0,4]:
+				profile.match_winners[player_return_kind] += 1
 			var depth_band := clampi(floori(-shuttle.position.z*3.0/BACK),0,2)
 			var column := 0 if shuttle.position.x < 0 else 1
 			profile.landing_counts[depth_band*2+column] += 1

@@ -533,6 +533,8 @@ func run() -> void:
 				var fault: bool = placement in ["short","wrong"]
 				check(game.owner_side == (1-server if fault else server) and game.last_call.contains("发球区错误") == fault,"diagonal service ruling and rally exemption: %d/%d/%s" % [server,parity,placement])
 	game.start_mode(2)
+	game.start_mode(0)
+	var expected_winners: PackedInt32Array = game.profile.match_winners.duplicate()
 	var before_net: int = game.profile.net_errors[0]
 	var before_out: int = game.profile.out_errors[0]
 	for outcome in ["NET","OUT","IN","OPPONENT"]:
@@ -550,6 +552,8 @@ func run() -> void:
 	var error_profile = load("res://player_profile.gd").new()
 	error_profile.load_data()
 	check(error_profile.net_errors[0] == before_net+1 and error_profile.out_errors[0] == before_out+1,"stroke error totals survive reload and exclude opponent errors and legal returns")
+	expected_winners[0] += 1
+	check(error_profile.match_winners == expected_winners,"only a winning singles return counts toward its stroke after reload")
 	var expected_landings: PackedInt32Array = game.profile.landing_counts.duplicate()
 	for band in range(3):
 		for column in range(2):
@@ -566,6 +570,7 @@ func run() -> void:
 			expected_landings[band*2+column] += 1
 			check(game.profile.landing_counts == expected_landings,"actual ground contact increments only its landing zone")
 	error_profile.load_data()
+	check(error_profile.match_winners == expected_winners,"training targets do not count as match winners")
 	check(error_profile.landing_counts == expected_landings,"landing zone totals survive reload")
 	game.menu_open = true
 	game.stats_open = false
