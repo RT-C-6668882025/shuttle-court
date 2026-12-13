@@ -169,6 +169,7 @@ var training_stroke := 2
 var local_turn := 0
 var first_player_hits := 0
 var games_won := Vector2i.ZERO
+var completed_game_scores := PackedStringArray()
 var config_count := 27
 var recovering := false
 var stats_open := false
@@ -534,6 +535,7 @@ func menu_action(i: int) -> void:
 			profile.win_by_two = not profile.win_by_two
 		if mode in [0,4,5]:
 			games_won = Vector2i.ZERO
+			completed_game_scores.clear()
 			points = [0,0]
 			owner_side = 0
 			reset_point()
@@ -583,6 +585,7 @@ func start_mode(new_mode: int, drill_stroke: int = 2) -> void:
 	local_turn = 0
 	first_player_hits = 0
 	games_won = Vector2i.ZERO
+	completed_game_scores.clear()
 	mode = new_mode
 	training_stroke = drill_stroke
 	if mode == 3:
@@ -1168,6 +1171,7 @@ func hit(short_serve: bool = false) -> void:
 			refresh_hud()
 			return
 		games_won = Vector2i.ZERO
+		completed_game_scores.clear()
 		if local_turn > 0:
 			if local_turn == 1:
 				first_player_hits = training_good
@@ -1438,6 +1442,7 @@ func finish_point(winner: int, call: String) -> void:
 	if Rules.match_won(points[winner],points[1-winner],profile.match_target,profile.win_by_two):
 		if mode == 0 and profile.best_of_three:
 			games_won[winner] += 1
+			completed_game_scores.append("%d–%d" % points)
 			if games_won[winner] < 2:
 				state = "match"
 				return
@@ -1482,6 +1487,8 @@ func refresh_hud() -> void:
 			touch_label.text = "再来一局"
 	if mode == 0 and profile.best_of_three:
 		score.text = "局 %d : %d　分 %02d : %02d" % [games_won.x,games_won.y,points[0],points[1]]
+		if state == "match":
+			hint_label.text = "各局比分（你在前） " + " / ".join(completed_game_scores)
 		if state == "match" and games_won[owner_side] == 1:
 			prompt.text = "你拿下本局" if owner_side == 0 else "对手拿下本局"
 			touch_label.text = "下一局"

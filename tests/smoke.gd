@@ -867,16 +867,21 @@ func run() -> void:
 	check(format_profile.best_of_three,"singles format persists")
 	var wins_before: int = game.profile.wins
 	var losses_before: int = game.profile.losses
+	var score_lines := PackedStringArray()
 	for game_winner in [1,0,0]:
 		game.points[game_winner] = game.profile.match_target-1
+		game.points[1-game_winner] = 4 + score_lines.size()
 		game.finish_point(game_winner,"IN")
+		score_lines.append("%d–%d" % game.points)
 		game.refresh_hud()
+		check(game.hint_label.text == "各局比分（你在前） " + " / ".join(score_lines),"show each finished game in order, near side first")
 		if game.games_won[game_winner] == 1:
 			check(game.touch_label.text == "下一局" and game.profile.wins == wins_before and game.profile.losses == losses_before,"intermediate games award no match result")
 			game.choose_hit(0)
 			check(game.points == [0,0] and game.state == "serve" and game.owner_side == game_winner,"game winner serves the next game at love-all")
 	check(game.games_won == Vector2i(2,1) and game.profile.wins == wins_before+1 and game.profile.losses == losses_before,"deciding game awards exactly one match win")
 	game.choose_hit(0)
+	check(game.completed_game_scores.is_empty(),"rematch clears score history")
 	check(game.games_won == Vector2i.ZERO and game.state == "serve","rematch clears games and points")
 	game.queue_free()
 	await create_timer(0.25).timeout
