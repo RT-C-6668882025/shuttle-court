@@ -69,6 +69,10 @@ func run() -> void:
 	game._input(down)
 	var drag := InputEventScreenDrag.new()
 	drag.index = 0
+	drag.position = down.position+Vector2(3,4)
+	game._input(drag)
+	game.move_ctl(0.1)
+	check(game.stick.is_zero_approx() and game.player.position.is_equal_approx(start),"five-pixel thumb jitter does not move the player")
 	drag.position = Vector2(165,550)
 	game._input(drag)
 	game.move_ctl(0.1)
@@ -103,7 +107,8 @@ func run() -> void:
 		check(game.hit_labels[1].visible and game.hit_labels[1].text == "反手短发","short serve selectable")
 		var tap := InputEventScreenTouch.new()
 		tap.pressed = true
-		tap.position = game.hit_center(1)
+		tap.position = game.hit_center(1)+Vector2(55,0)
+		check(game.hit_button_at(tap.position+Vector2(2,0)) == 0,"touch margin on long-serve side chooses nearest button")
 		game._input(tap)
 		check(game.backhand and game.player_arm.rotation.z < 0,"short serve shows backhand at contact")
 		check(game.state == "rally" and game.dest.z < -1.98 and game.dest.z > -2.5 and game.dest.x * game.serve_x < 0,"short serve targets diagonal forecourt")

@@ -449,6 +449,18 @@ func label(font: int, anchor: int, dims: Vector2, offset: Vector2) -> Label:
 func hit_center(i: int) -> Vector2:
 	return Vector2(ui.size.x-85-float(i%2)*112.0,ui.size.y-82-floorf(float(i)/2.0)*112.0)
 
+# The touch margin extends beyond each painted circle. In the overlap,
+# choose the closest visible button regardless of its position in the array.
+func hit_button_at(point: Vector2) -> int:
+	var closest := -1
+	var distance_sq := 58.0*58.0
+	for i in range(4):
+		var candidate := point.distance_squared_to(hit_center(i))
+		if hit_button_visible(i) and candidate < distance_sq:
+			distance_sq = candidate
+			closest = i
+	return closest
+
 func build_menu() -> void:
 	stats_panel = label(24,Control.PRESET_TOP_LEFT,Vector2.ZERO,Vector2.ZERO)
 	menu_title = label(30,Control.PRESET_TOP_LEFT,Vector2(650,52),Vector2.ZERO)
@@ -713,7 +725,7 @@ func draw_pad() -> void:
 	ui.draw_rect(Rect2(Vector2(s.x-240,s.y-310),Vector2(215,38)),Color(0.08,0.15,0.20,0.8))
 	if state == "rally":
 		ui.draw_rect(power_label.get_rect(),Color(0.08,0.15,0.20,0.8))
-	var center := Vector2(117,s.y-79)
+	var center := stick_origin if move_id >= 0 else Vector2(117,s.y-79)
 	ui.draw_circle(center,62.0,Color(0.04,0.09,0.12,0.65))
 	ui.draw_arc(center,62.0,0,TAU,48,Color(0.86,0.96,0.84,0.65),2)
 	if move_id >= 0:
@@ -773,9 +785,8 @@ func pointer_menu(p: Vector2) -> bool:
 		return true
 	if state != "rally" or p.y < 75:
 		return false
-	for i in range(4):
-		if p.distance_to(hit_center(i)) < 58:
-			return false
+	if hit_button_at(p) >= 0:
+		return false
 	var floor_hit = Plane(Vector3.UP,0).intersects_ray(camera.project_ray_origin(p),camera.project_ray_normal(p))
 	if floor_hit == null:
 		return false
@@ -832,22 +843,23 @@ func _input(e: InputEvent) -> void:
 			if mode not in [4,5] and e.position.x < 230 and e.position.y < 70:
 				menu_action(21)
 				return
-			for i in range(4):
-				if e.position.distance_to(hit_center(i)) < 58.0 and hit_button_visible(i):
-					choose_hit(i)
-					return
+			var button := hit_button_at(e.position)
+			if button >= 0:
+				choose_hit(button)
+				return
 			if e.position.x < ui.size.x*0.62 and move_id < 0:
 				move_id = e.index
 				stick_origin = e.position
 		ui.queue_redraw()
 	elif e is InputEventScreenDrag and e.index == move_id:
-		stick = ((e.position-stick_origin)/56.0).limit_length()
+		var offset: Vector2 = e.position-stick_origin
+		stick = offset.normalized()*clampf((offset.length()-5.0)/51.0,0.0,1.0)
 		ui.queue_redraw()
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		for i in range(4):
-			if e.position.distance_to(hit_center(i)) < 58.0 and hit_button_visible(i):
-				choose_hit(i)
-				return
+		var button := hit_button_at(e.position)
+		if button >= 0:
+			choose_hit(button)
+			return
 	elif e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_SPACE or e.keycode == KEY_1:
 			choose_hit(0)
