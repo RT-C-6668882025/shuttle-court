@@ -73,6 +73,14 @@ func _initialize() -> void:
 	var counts := PackedInt32Array([0,0,0,0])
 	for trial in range(TRAINING_RALLIES):
 		rally(true,Vector2i.ZERO,trial%2,counts)
+	for state in range(16):
+		var receiver: Vector2 = CORNERS[state%4]
+		var hitter: Vector2 = CORNERS[state>>2]
+		var deployed := Rules.ai_target(Vector3(receiver.x,0,receiver.y),Rules.SELF_PLAY_STYLE,1,0,Vector3(hitter.x,0,-hitter.y))
+		if deployed != CORNERS[greedy(state)]:
+			push_error("Deployed policy differs from trained action in state %d" % state)
+			quit(1)
+			return
 	var learned := evaluate(0,1)
 	var random := evaluate(1,1)
 	var balanced := evaluate(0,2)

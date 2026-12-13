@@ -513,7 +513,7 @@ func menu_action(i: int) -> void:
 			owner_side = 0
 			reset_point()
 	elif i == 11 and mode not in [4,5]:
-		profile.ai_style = (profile.ai_style+1)%3
+		profile.ai_style = (profile.ai_style+1)%Rules.STYLES.size()
 	elif i == 12:
 		menu_open = false
 		start_replay()
@@ -1174,9 +1174,9 @@ func hit_ai(serving: bool) -> void:
 		elif mode == 3:
 			target = Vector2(player.position.x,clampf(player.position.z+0.25,2.5,6.1))
 	else:
-		target = Rules.ai_target(player.position,opponent_style,match_difficulty,rally_hits)
+		target = Rules.ai_target(player.position,opponent_style,match_difficulty,rally_hits,ai.position)
 		stroke = Rules.ai_stroke(shuttle.position,target,opponent_style,match_difficulty)
-		if match_difficulty > 0:
+		if match_difficulty > 0 or opponent_style == Rules.SELF_PLAY_STYLE:
 			var plan := Rules.shot_plan(stroke,shuttle.position.y,1.0,target.x,24,0)
 			if stroke == 4:
 				target.y = -plan.y

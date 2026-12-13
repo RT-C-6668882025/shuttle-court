@@ -1,4 +1,5 @@
 extends RefCounted
+const Rules = preload("res://game_rules.gd")
 const PATH := "user://player_profile.cfg"
 var shot_counts := PackedInt32Array([0,0,0,0,0,0,0,0])
 var shot_peaks := PackedFloat32Array([0,0,0,0,0,0,0,0])
@@ -66,7 +67,7 @@ func load_data(path: String = PATH) -> void:
 	first_person = c.get_value("settings","first_person",false) == true
 	vibration_enabled = c.get_value("settings","vibration",true) != false
 	difficulty = clampi(int(c.get_value("settings","difficulty",0)),0,2)
-	ai_style = clampi(int(c.get_value("settings","style",0)),0,2)
+	ai_style = clampi(int(c.get_value("settings","style",0)),0,Rules.STYLES.size()-1)
 func save_data(path: String = PATH) -> void:
 	var c := ConfigFile.new()
 	for i in range(shot_counts.size()):

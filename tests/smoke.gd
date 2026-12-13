@@ -805,6 +805,21 @@ func run() -> void:
 	check(game.local_turn == 1 and game.first_player_hits == 0,"rematch clears both scores")
 	game.menu_action(2)
 	check(game.local_turn == 0,"ordinary multifeed exits the local competition")
+	game.menu_action(0)
+	game.profile.ai_style = 2
+	game.menu_action(11)
+	var saved_style = load("res://player_profile.gd").new()
+	saved_style.load_data()
+	check(saved_style.ai_style == game.Rules.SELF_PLAY_STYLE and game.menu_labels[11].text.contains("自我对弈"),"self-play opponent is selectable and survives reload")
+	for depth in [2.0,5.0]:
+		game.player.position = Vector3(1,0,2)
+		game.ai.position = Vector3(-1,0,-depth)
+		game.shuttle.position = game.ai.position+Vector3(0,1.8,0)
+		game.hit_ai(false)
+		var corner := Vector2(2.15,2.15) if depth < 3.8 else Vector2(-2.15,5.9)
+		check(game.predicted_landing.distance_to(Vector3(corner.x,0.06,corner.y)) < 0.001,"learned opponent launches toward its trained corner")
+	game.menu_action(11)
+	check(game.opponent_style == 0,"opponent selection wraps to balanced")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:
