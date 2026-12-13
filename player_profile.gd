@@ -18,6 +18,7 @@ var shuttle_kind := 0
 var outfit := 0
 var match_target := 11
 var win_by_two := true
+var difficulty := 0
 var ai_style := 0
 var vibration_enabled := true
 var recovery_assist := false
@@ -62,6 +63,7 @@ func load_data(path: String = PATH) -> void:
 	recovery_assist = c.get_value("settings","recovery_assist",false) == true
 	first_person = c.get_value("settings","first_person",false) == true
 	vibration_enabled = c.get_value("settings","vibration",true) != false
+	difficulty = clampi(int(c.get_value("settings","difficulty",0)),0,2)
 	ai_style = clampi(int(c.get_value("settings","style",0)),0,2)
 func save_data(path: String = PATH) -> void:
 	var c := ConfigFile.new()
@@ -85,6 +87,7 @@ func save_data(path: String = PATH) -> void:
 	c.set_value("equipment","outfit",outfit)
 	c.set_value("settings","target",match_target)
 	c.set_value("settings","win_by_two",win_by_two)
+	c.set_value("settings","difficulty",difficulty)
 	c.set_value("settings","style",ai_style)
 	c.set_value("settings","recovery_assist",recovery_assist)
 	c.set_value("settings","first_person",first_person)

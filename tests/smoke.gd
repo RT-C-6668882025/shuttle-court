@@ -59,7 +59,7 @@ func run() -> void:
 		check(plan.y < 0 and plan.z > 0,"all eight shots have legal plans")
 	check(not rules.match_won(21,20,21) and rules.match_won(30,29,21),"21 point deuce and cap")
 	var start: Vector3 = game.player.position
-	game.difficulty = 1
+	game.profile.difficulty = 1
 	game.profile.match_target = 11
 	game.profile.shuttle_kind = 0
 	var down := InputEventScreenTouch.new()
@@ -246,7 +246,7 @@ func run() -> void:
 	game.pointer_menu(Vector2.ZERO)
 	check(not game.replay_on and not game.menu_open and is_equal_approx(game.player_arm.rotation.x,-0.25),"touch exits replay without advancing play")
 	game.start_mode(0)
-	game.difficulty = 1
+	game.profile.difficulty = 1
 	game.profile.ai_style = 1
 	game.shuttle.position = Vector3(0,1.9,-3.2)
 	game.player.position = Vector3(1,0,5)
@@ -263,7 +263,7 @@ func run() -> void:
 	check(rules.recovery_base(Vector3(2,0,2),1).z > rules.recovery_base(Vector3(-2,0,6),2).z,"attacking short placement recovers farther forward")
 	game.profile.ai_style = 0
 	for level in [1,2]:
-		game.difficulty = level
+		game.profile.difficulty = level
 		for receiver in [Vector3(1.8,0,2.1),Vector3(-1.8,0,5.8)]:
 			game.shuttle.position = Vector3(0,2.0,-3.2)
 			game.player.position = receiver
@@ -272,7 +272,7 @@ func run() -> void:
 			check(landing.x*receiver.x < 0,"balanced opponent targets the opposite sideline")
 			check(landing.z > 5.5 if receiver.z < 3.8 else landing.z < 2.6,"balanced opponent sends front receiver deep and back receiver short")
 			check(absf(landing.x) <= 2.59 and landing.z >= 0 and landing.z <= 6.70,"tactical return lands inside singles court")
-	game.difficulty = 1
+	game.profile.difficulty = 1
 	for side in [-1,1]:
 		game.state = "rally"
 		game.owner_side = 1
@@ -304,7 +304,7 @@ func run() -> void:
 	check(game.state == "match" and game.training_good == 18,"wrong lane and wrong stroke excluded from twenty feeds")
 	game.hit()
 	check(game.drill_count == 0 and game.training_good == 0 and game.owner_side == 1,"restart clears training results")
-	game.difficulty = 2
+	game.profile.difficulty = 2
 	game.profile.ai_style = 1
 	game.profile.match_target = 11
 	var starting_titles: int = game.profile.titles
@@ -471,7 +471,7 @@ func run() -> void:
 	game.pointer_menu(game.menu_rect(17).get_center())
 	game.pointer_menu(game.menu_rect(2).get_center())
 	check(game.mode == 2 and game.four_corner_feeds,"menu starts four-corner multi-feed drill")
-	game.difficulty = 2
+	game.profile.difficulty = 2
 	for feed_index in range(20):
 		game.refresh_hud()
 		check(game.prompt.text.contains(game.FEED_NAMES[feed_index%4]),"upcoming corner shown before feed")
@@ -640,6 +640,28 @@ func run() -> void:
 	check(game.player_legs[0].rotation.is_zero_approx() and game.player_legs[1].rotation.is_zero_approx(),"stationary receiver returns to ready stance")
 	game.hit_ai(true)
 	check(is_zero_approx(game.split_step_time),"serve does not trigger return footwork")
+	game.start_mode(0)
+	game.profile.difficulty = 0
+	game.menu_open = true
+	game.update_menu()
+	var difficulty_touch := InputEventScreenTouch.new()
+	difficulty_touch.pressed = true
+	difficulty_touch.position = game.menu_rect(21).get_center()
+	game._input(difficulty_touch)
+	check(game.match_difficulty == 1 and game.menu_labels[21].text == "难度：普通","touch settings select normal difficulty")
+	var difficulty_key := InputEventKey.new()
+	difficulty_key.pressed = true
+	difficulty_key.keycode = KEY_F2
+	game.menu_open = false
+	game._input(difficulty_key)
+	var saved_level = load("res://player_profile.gd").new()
+	saved_level.load_data()
+	check(saved_level.difficulty == 2 and game.speed_label.text.contains("困难"),"keyboard difficulty is saved and HUD updates")
+	game.start_mode(4)
+	game.menu_action(21)
+	check(game.match_difficulty == 0 and game.menu_labels[21].text == "赛事难度：简单","tournament difficulty follows the round")
+	game.start_mode(0)
+	check(game.match_difficulty == 2,"return from tournament restores preferred difficulty")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:

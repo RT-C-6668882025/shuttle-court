@@ -27,7 +27,7 @@ func run() -> void:
 	root.add_child(game)
 	await process_frame
 	game.set_physics_process(false)
-	game.difficulty = 0
+	game.profile.difficulty = 0
 	game.swing = 1.0
 	game.pose_player_swing()
 	# Sample the contact pose, not the resting racket used before the touch.
