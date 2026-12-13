@@ -6,6 +6,8 @@ const Rules = preload("res://game_rules.gd")
 const Profile = preload("res://player_profile.gd")
 const SIDE := 2.59
 const BACK := 6.70
+const SHORT_SERVICE := 1.98
+const STANCE_MARGIN := 0.30
 const NET := 1.524
 const WHITE := Color("#e6eee8")
 const LIME := Color("#dafa81")
@@ -953,8 +955,15 @@ func move_ctl(dt: float) -> void:
 	var extra_step := lunge_direction*minf(dt,lunge_time)*3.0
 	lunge_time = maxf(0,lunge_time-dt)
 	player.position += Vector3(v.x*dt*speed+extra_step.x,0,v.y*dt*speed+extra_step.y)
-	player.position.x = clampf(player.position.x,-3.65,3.65)
-	player.position.z = clampf(player.position.z,0.6,7.1)
+	if state == "serve" and mode in [0,4,5]:
+		var side_sign := signf(serve_x)
+		player.position.x = side_sign*clampf(side_sign*player.position.x,STANCE_MARGIN,SIDE-STANCE_MARGIN)
+		player.position.z = clampf(player.position.z,SHORT_SERVICE+STANCE_MARGIN,BACK-STANCE_MARGIN)
+	else:
+		player.position.x = clampf(player.position.x,-3.65,3.65)
+		player.position.z = clampf(player.position.z,0.6,7.1)
+	if state == "serve" and owner_side == 0:
+		shuttle.position = player.position + Vector3(0,1.23,-0.6)
 
 func pose_player_swing() -> void:
 	# The physics hit has already happened. Start at contact, then recover.
@@ -1367,7 +1376,7 @@ func step_rally(dt: float) -> void:
 # Court width, back line and receiving half are checked by the caller.
 func in_service_box(landing: Vector3) -> bool:
 	var receiving_sign := signf(serve_x) if owner_side == 1 else -signf(serve_x)
-	return receiving_sign*landing.x >= -0.0001 and absf(landing.z) >= 1.98-0.0001
+	return receiving_sign*landing.x >= -0.0001 and absf(landing.z) >= SHORT_SERVICE-0.0001
 
 func step_rebound(dt: float) -> void:
 	var origin := shuttle.position

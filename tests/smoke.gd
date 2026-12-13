@@ -899,6 +899,24 @@ func run() -> void:
 				if game.state != "rally":
 					break
 			check(game.points[1] == parity+1 and game.last_call.contains("界内"),"adaptive serve clears net and lands in diagonal service box")
+	for server_side in [0,1]:
+		for parity in [0,1]:
+			game.owner_side = server_side
+			game.points[server_side] = parity
+			game.reset_point()
+			var direction := 1.0 if parity == 0 else -1.0
+			game.stick = Vector2(-direction,-1)
+			game.move_ctl(3.0)
+			check(game.player.position.x*direction > 0 and game.player.position.z > game.SHORT_SERVICE,"serve stance stays inside diagonal court")
+			game.stick = Vector2(direction,1)
+			game.move_ctl(3.0)
+			check(game.player.position.x*direction < game.SIDE and game.player.position.z < game.BACK,"serve stance stays inside outer lines")
+			if server_side == 0:
+				check(game.shuttle.position.is_equal_approx(game.player.position+Vector3(0,1.23,-0.6)),"held shuttle tracks server before launch")
+			game.state = "rally"
+			game.move_ctl(3.0)
+			check(game.player.position.z > game.BACK,"service stance limits end after launch")
+	game.stick = Vector2.ZERO
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:
