@@ -197,6 +197,7 @@ func run() -> void:
 	legacy.save(sample_path)
 	sample_profile.load_data(sample_path)
 	check(sample_profile.hits == 9 and sample_profile.shot_counts[2] == 0,"legacy totals preserved")
+	check(sample_profile.scored_rallies == 0 and sample_profile.rally_strokes == 0,"legacy profile has no fabricated rally history")
 	sample_profile.record_hit(85.5,2)
 	sample_profile.record_hit(72,2)
 	sample_profile.save_data(sample_path)
@@ -843,6 +844,22 @@ func run() -> void:
 		check(game.predicted_landing.distance_to(Vector3(corner.x,0.06,corner.y)) < 0.001,"learned opponent launches toward its trained corner")
 	game.menu_action(11)
 	check(game.opponent_style == 0,"opponent selection wraps to balanced")
+	var rallies_before: int = game.profile.scored_rallies
+	var strokes_before: int = game.profile.rally_strokes
+	var longest_before: int = game.profile.longest_scored_rally
+	for mode_id in [0,4,5,2]:
+		game.start_mode(mode_id)
+		for stroke_index in range(3 if mode_id != 0 else 1):
+			game.launch(stroke_index%2,Vector3(0,0.06,-4),1.8,0)
+		game.finish_point(0,"IN")
+	var rally_profile = load("res://player_profile.gd").new()
+	rally_profile.load_data()
+	check(rally_profile.scored_rallies == rallies_before+3 and rally_profile.rally_strokes == strokes_before+7,"completed competitive rallies count both sides including serve, excluding training")
+	check(rally_profile.longest_scored_rally == maxi(longest_before,3),"longest competitive rally survives reload")
+	game.menu_open = true
+	game.menu_action(15)
+	var expected_mean := float(strokes_before+7)/(rallies_before+3)
+	check(game.stats_panel.text.contains("平均 %.1f 拍" % expected_mean),"statistics screen shows weighted strokes per scored rally")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:

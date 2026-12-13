@@ -485,6 +485,10 @@ func update_menu() -> void:
 			rows.append("%s    %d 次    %.1f    %d / %d    %d" % [Rules.NAMES[i],profile.shot_counts[i],profile.shot_peaks[i],profile.net_errors[i],profile.out_errors[i],profile.match_winners[i]])
 		var landings: PackedInt32Array = profile.landing_counts
 		rows.append("界内回球落点（左 / 右）　前场 %d / %d　中场 %d / %d　后场 %d / %d" % Array(landings))
+		if profile.scored_rallies > 0:
+			rows.append("比赛回合 %d · 平均 %.1f 拍 · 最长 %d 拍（含发球）" % [profile.scored_rallies,float(profile.rally_strokes)/profile.scored_rallies,profile.longest_scored_rally])
+		else:
+			rows.append("比赛回合：暂无记录")
 		rows.append("点任意位置返回")
 		stats_panel.text = "\n".join(rows)
 		stats_panel.size = ui.size
@@ -1368,6 +1372,10 @@ func stroke_training_zone() -> Rect2:
 	return Rect2(left,-BACK,SIDE-0.4,BACK-1.98)
 
 func finish_point(winner: int, call: String) -> void:
+	if state == "rally" and mode in [0,4,5] and rally_hits > 0:
+		profile.scored_rallies += 1
+		profile.rally_strokes += rally_hits
+		profile.longest_scored_rally = maxi(profile.longest_scored_rally,rally_hits)
 	if player_return_kind >= 0:
 		if call == "IN":
 			if winner == 0 and mode in [0,4,5]:
