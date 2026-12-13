@@ -1139,6 +1139,9 @@ func hit(short_serve: bool = false) -> void:
 func player_return() -> void:
 	backhand = player.to_local(shuttle.global_position).x < 0
 	pose_player_swing()
+	var fraction := RacketContact.swept_fraction(racket.to_local(previous_shuttle),racket.to_local(shuttle.position))
+	if fraction >= 0.0:
+		shuttle.position = previous_shuttle.lerp(shuttle.position,fraction)
 	swing_buffer = 0.0
 	var plan := Rules.shot_plan(shot,shuttle.position.y,power,aim_bias*2.35,profile.tension,profile.racket_kind)
 	last_quality = Rules.contact_quality(shuttle.position-player.position,1.95)

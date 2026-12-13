@@ -23,6 +23,14 @@ func run() -> void:
 	check(is_equal_approx(Contact.horizontal_transfer(Contact.CENTER+rim_x+Vector3.BACK),rim_transfer),"normal gap covered by assist")
 	check(Contact.horizontal_transfer(Contact.CENTER+rim_x*20) >= Contact.MIN_TRANSFER,"assisted loss is bounded")
 
+	var path := Vector3(0.09,0,0.3)
+	for direction in [-1,1]:
+		var delta: Vector3 = direction*path
+		check(is_equal_approx(Contact.swept_fraction(Contact.CENTER-delta,Contact.CENTER+2*delta),1.0/3.0),"both crossing directions locate contact inside the frame")
+	check(Contact.swept_fraction(Contact.CENTER+rim_x*1.1-path,Contact.CENTER+rim_x*1.1+path)<0,"outside ellipse retains assistance")
+	check(Contact.swept_fraction(Contact.CENTER+path,Contact.CENTER+2*path)<0,"same-side segment has no contact")
+	check(Contact.swept_fraction(Contact.CENTER-rim_x,Contact.CENTER+rim_x)<0,"coplanar segment keeps assisted endpoint")
+
 	var game = load("res://Court.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
@@ -33,6 +41,19 @@ func run() -> void:
 	# Sample the contact pose, not the resting racket used before the touch.
 	var centre: Vector3 = game.racket.to_global(Contact.CENTER)-game.player.position
 	var edge: Vector3 = game.racket.to_global(Contact.CENTER+rim_x)-game.player.position
+	game.start_mode(2)
+	game.state = "rally"
+	game.swing = 1.0
+	game.pose_player_swing()
+	var impact: Vector3 = game.racket.to_global(Contact.CENTER)
+	var start: Vector3 = game.racket.to_global(Contact.CENTER-path)
+	var end: Vector3 = game.racket.to_global(Contact.CENTER+path*0.3)
+	game.swing = 0.0
+	game.previous_shuttle = start
+	game.shuttle.position = end
+	game.choose_hit(0)
+	check(game.owner_side == 0 and game.from.distance_to(impact)<0.0001,"return launches from swept sweet spot instead of overshot endpoint")
+	check(game.velocity.is_equal_approx(Flight.launch_velocity(impact,game.dest,game.duration,game.profile.shuttle_kind)),"swept sweet spot yields full transfer")
 	for kind in [0,1]:
 		game.profile.shuttle_kind = kind
 		check_return(game,centre,true)
