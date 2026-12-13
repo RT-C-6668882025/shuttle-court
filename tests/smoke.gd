@@ -917,6 +917,25 @@ func run() -> void:
 			game.move_ctl(3.0)
 			check(game.player.position.z > game.BACK,"service stance limits end after launch")
 	game.stick = Vector2.ZERO
+	game.start_mode(0)
+	game.profile.match_target = 21
+	game.profile.best_of_three = true
+	game.profile.win_by_two = true
+	game.games_won = Vector2i(0,1)
+	for example in [
+		[20,19,"你的局点"], [19,20,"对手赛点"], [20,20,""],
+		[29,29,"你的局点、对手赛点"]
+	]:
+		game.points = [example[0],example[1]]
+		game.refresh_hud()
+		var normal_prompt := "选择高远发球或短发球"
+		var expected: String = normal_prompt if example[2] == "" else example[2]+" · "+normal_prompt
+		check(game.prompt.text == expected,"serve prompt distinguishes game point, match point and deuce")
+	game.profile.best_of_three = false
+	game.profile.win_by_two = false
+	game.points = [20,20]
+	game.refresh_hud()
+	check(game.prompt.text.begins_with("你的赛点、对手赛点"),"first-to-target awards either side match point at tie")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:

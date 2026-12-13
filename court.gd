@@ -1490,6 +1490,14 @@ func refresh_hud() -> void:
 			prompt.text = "选择高远发球或短发球" if owner_side == 0 else "对手准备发球"
 			touch_label.text = "正手高远" if owner_side == 0 else "等待"
 			hit_labels[1].text = "反手短发"
+			if mode in [0,4,5]:
+				var chances := PackedStringArray()
+				for side in range(2):
+					if Rules.match_won(points[side]+1,points[1-side],profile.match_target,profile.win_by_two):
+						var game_only := mode == 0 and profile.best_of_three and games_won[side] == 0
+						chances.append(("你的" if side == 0 else "对手") + ("局点" if game_only else "赛点"))
+				if not chances.is_empty():
+					prompt.text = "、".join(chances) + " · " + prompt.text
 		"rally":
 			prompt.text = "可以击球！选择右侧球路" if ready else ("移动到落点附近，等待按钮亮起" if owner_side == 1 else "对手接球中")
 		"point":
