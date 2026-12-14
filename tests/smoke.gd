@@ -985,6 +985,15 @@ func run() -> void:
 	check(game.menu_summary.text == hidden_summary,"live play skips rebuilding the hidden settings menu")
 	game.pointer_menu(Vector2(game.ui.size.x-80,30))
 	check(game.menu_summary.visible and game.menu_summary.text.contains("经验 %d" % game.profile.xp),"opening settings refreshes the latest career totals")
+	game.menu_action(15)
+	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(game.menu_open and not game.stats_open and game.menu_title.visible,"Android back returns from statistics to settings")
+	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(not game.menu_open and not game.menu_title.visible,"Android back closes settings")
+	game.start_replay()
+	check(game.replay_on,"recording available for Android back test")
+	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(not game.replay_on and not game.menu_open,"Android back exits replay to the live court")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:

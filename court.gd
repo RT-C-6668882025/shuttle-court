@@ -884,6 +884,18 @@ func release_stick() -> void:
 	ui.queue_redraw()
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
+		if replay_on:
+			stop_replay()
+		elif stats_open:
+			stats_open = false
+		elif menu_open:
+			menu_open = false
+		else:
+			get_tree().quit()
+			return
+		release_stick()
+		refresh_hud()
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED] and move_id >= 0:
 		release_stick()
 

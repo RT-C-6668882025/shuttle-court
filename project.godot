@@ -1,6 +1,7 @@
 config_version=5
 [application]
 config/name="羽毛球对决"
+config/quit_on_go_back=false
 run/main_scene="res://Court.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 [display]

@@ -654,3 +654,11 @@ Godot 4.7.2 的 `tests/smoke.gd` 验证双方杀球触发、轨迹起点、飞�
 自动测试：Godot 4.7.2 运行 `bash tools/test-headless.sh` 四套通过。主场景在菜单关闭时改变经验并推进物理帧，核对隐藏摘要未重写，再点开设置核对显示的经验已更新。Android 检查工具七项模拟测试通过。
 
 真机：本环境无 adb 或 USB 设备总线，手机上的帧时间与设置触控待验。父提交 e07bcbf 的 [Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49258423142)通过。
+
+### 中文界面、慢动作回放 · Android 系统返回操作
+
+实现：统计页收到系统返回请求后回到设置，再返回才进入球场。回放中返回会恢复现场。只有在球场主界面返回才退出应用。
+
+自动测试：Godot 4.7.2 运行 `bash tools/test-headless.sh` 四套通过。主场景依次向统计页、设置和录像播放发送返回通知，核对状态与菜单可见性。Android 检查工具七项模拟测试通过。
+
+真机：本环境无 adb 或 USB 设备总线，实体返回键、边缘手势和系统退出待安卓实测。父提交 dfe21de 的 [Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49269189373)通过。
