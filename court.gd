@@ -1606,5 +1606,6 @@ func refresh_hud() -> void:
 	power_label.text = "回球力度 %d%% / Q" % roundi(power*100)
 	for l in [score,prompt,shot_label,speed_label,hint_label]:
 		l.visible = not menu_open
-	update_menu()
+	if menu_open or menu_title.visible or stats_panel.visible:
+		update_menu()
 	ui.queue_redraw()

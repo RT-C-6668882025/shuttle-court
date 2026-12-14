@@ -976,6 +976,15 @@ func run() -> void:
 	game.start_mode(3,1)
 	game.refresh_hud()
 	check(game.hint_label.text == "吊球专项最佳 9 / 20","drill displays its own best on re-entry")
+	game.menu_open = false
+	game.stats_open = false
+	game.refresh_hud()
+	var hidden_summary: String = game.menu_summary.text
+	game.profile.xp += 7
+	game._physics_process(1.0/60.0)
+	check(game.menu_summary.text == hidden_summary,"live play skips rebuilding the hidden settings menu")
+	game.pointer_menu(Vector2(game.ui.size.x-80,30))
+	check(game.menu_summary.visible and game.menu_summary.text.contains("经验 %d" % game.profile.xp),"opening settings refreshes the latest career totals")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:
