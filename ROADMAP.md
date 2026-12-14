@@ -760,3 +760,5 @@ Godot 4.7.2 的 `tests/smoke.gd` 验证双方杀球触发、轨迹起点、飞�
 构建：[父提交工作流](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49413126983)首次运行在下载 Godot 资源时遇到连接重置（curl 56），已重跑。APK 工作流的下载步骤现将连接重置纳入原有的三次重试。
 
 真机：环境未发现 adb 或 USB 设备总线，触屏跨步衔接回位仍待实测。
+
+构建复核：提交 `a40b32cdc5963c0f3f55bea0b76dd7e2e9da8711` 的 [Android APK 工作流](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49423357039)已成功完成。
