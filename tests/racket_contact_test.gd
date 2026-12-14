@@ -34,6 +34,11 @@ func run() -> void:
 	check(Contact.swept_fraction(Contact.CENTER+2*rim_x,Contact.CENTER+3*rim_x)<0,"coplanar path moving away misses")
 	check(Contact.swept_fraction(Contact.CENTER-rim_x+path,Contact.CENTER+rim_x+path)<0,"parallel path offset from strings misses")
 
+	var tiny_gap := Vector3.BACK*0.0000002
+	check(is_equal_approx(Contact.swept_fraction(Contact.CENTER-tiny_gap,Contact.CENTER+2*tiny_gap),1.0/3.0),"shallow crossing preserves contact time")
+	check(Contact.swept_fraction(Contact.CENTER+tiny_gap,Contact.CENTER+2*tiny_gap)<0,"shallow same-side motion misses")
+	check(Contact.swept_fraction(Contact.CENTER+tiny_gap,Contact.CENTER+rim_x+tiny_gap)<0,"nearby parallel motion misses")
+
 	var game = load("res://Court.tscn").instantiate()
 	root.add_child(game)
 	await process_frame

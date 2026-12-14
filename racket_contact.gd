@@ -12,8 +12,8 @@ const HALF_LOSS_RADII := 2.0
 # -1 leaves the existing assisted contact at the current cork position.
 static func swept_fraction(previous: Vector3, current: Vector3) -> float:
 	var travel := current.z-previous.z
-	if absf(travel) < 0.000001:
-		if maxf(absf(previous.z-CENTER.z),absf(current.z-CENTER.z)) > 0.000001:
+	if travel == 0.0:
+		if previous.z != CENTER.z:
 			return -1.0
 		# In the string plane, normalize the ellipse to a unit circle.
 		var start := Vector2(previous.x-CENTER.x,previous.y-CENTER.y)/RADII

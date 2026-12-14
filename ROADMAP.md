@@ -686,3 +686,11 @@ Godot 4.7.2 的 `tests/smoke.gd` 验证双方杀球触发、轨迹起点、飞�
 自动测试：Godot 4.7.2 执行 `bash tools/test-headless.sh` 四套通过。`tests/racket_contact_test.gd` 核对沿长轴从负两倍半径扫到正两倍半径时在帧长的 1/4 处触线、球头静止在中心时立即接触、从拍外继续远离时无接触、与拍面平行且有间距时无接触。Android 检查工具七项模拟测试通过。
 
 真机：当前执行环境无 USB 设备总线，安卓设备上的击球表现待验。父提交 b0f7068 的 [Android 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49301509538)通过。
+
+### 高速连续碰撞检测 · 浅角度触线
+
+原型修正：球头沿法线的位移即使不足一微米，仍按路径与拍面的实际交点计算首次触线时间。位于拍面同一侧的短路径可继续使用原有辅助击球判定。
+
+自动测试：`tests/racket_contact_test.gd` 验证从拍面前 0.2 微米移动至另一侧 0.4 微米，在帧长的 1/3 处触线；同侧远离、距拍面 0.2 微米平行移动均无几何接触。Godot 4.7.2 的四套无界面测试通过，主场景测试退出时报告两个 ObjectDB 实例未释放。`python -m unittest discover -s tools` 七项通过。
+
+安卓：父提交 97e311e 的 Android APK 工作流成功。当前环境无 adb 和 USB 设备总线，本条尚无真机击球记录。
