@@ -140,6 +140,8 @@ var opponent_style: int:
 			return ROUND_STYLES[career_stage]
 		return ROUND_STYLES[tournament_round] if mode == 4 else profile.ai_style
 var training_good := 0
+var training_streak := 0
+var best_training_streak := 0
 var last_quality := 1.0
 const REPLAY_LIMIT := 1200
 var replay_nodes: Array[Node3D] = []
@@ -623,6 +625,8 @@ func start_mode(new_mode: int, drill_stroke: int = 2) -> void:
 	update_menu()
 
 func reset_session_stats() -> void:
+	training_streak = 0
+	best_training_streak = 0
 	longest_rally = 0
 	player_hit_count = 0
 	fastest = 0
@@ -1496,7 +1500,10 @@ func finish_point(winner: int, call: String) -> void:
 			var landed_in := owner_side == 0 and call == "IN"
 			var zone := stroke_training_zone().grow(0.0001)
 			var on_target := zone.has_point(Vector2(shuttle.position.x,shuttle.position.z))
-			if landed_in and (mode == 2 or (shot == training_stroke and on_target)):
+			var success := landed_in and (mode == 2 or (shot == training_stroke and on_target))
+			training_streak = training_streak + 1 if success else 0
+			best_training_streak = maxi(training_streak,best_training_streak)
+			if success:
 				training_good += 1
 				feedback = "命中"
 			elif owner_side == 1:
@@ -1591,7 +1598,7 @@ func refresh_hud() -> void:
 	if mode == 2 and state == "rally" and owner_side == 0:
 		prompt.text = "等待落点"
 	if mode in [2,3] and state == "match":
-		prompt.text = "训练完成 · %d / %d 命中" % [training_good,drill_count]
+		prompt.text = "训练完成 · %d / %d 命中 · 最长连中 %d 球" % [training_good,drill_count,best_training_streak]
 	if mode == 3 and profile.drill_bests[training_stroke] >= 0:
 		hint_label.text = "%s专项最佳 %d / 20" % [Rules.NAMES[training_stroke],profile.drill_bests[training_stroke]]
 	if local_turn > 0:

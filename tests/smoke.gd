@@ -984,9 +984,11 @@ func run() -> void:
 			game.shot = result[0]
 			var center: Vector2 = game.stroke_training_zone().get_center()
 			game.shuttle.position = Vector3(center.x,0.06,center.y)
-			game.finish_point(0,"IN" if feed < result[1] else "OUT")
+			game.finish_point(0,"IN" if feed < 2*result[1] and feed%2 == 0 else "OUT")
 			if feed < 19:
 				game.reset_point()
+		game.refresh_hud()
+		check(game.best_training_streak == (1 if result[1] > 0 else 0) and game.prompt.text.ends_with("最长连中 %d 球" % game.best_training_streak),"drill summary separates streak from total and resets each set")
 	var drill_profile = load("res://player_profile.gd").new()
 	drill_profile.load_data()
 	check(drill_profile.drill_bests == PackedInt32Array([6,9,18]),"complete drill sets store isolated bests and preserve higher scores")

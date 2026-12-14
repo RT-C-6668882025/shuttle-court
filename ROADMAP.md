@@ -734,3 +734,11 @@ Godot 4.7.2 的 `tests/smoke.gd` 验证双方杀球触发、轨迹起点、飞�
 自动测试：Godot 4.7.2 的 `bash tools/test-headless.sh` 四套通过。`tests/smoke.gd` 验证长 0.4 毫米的线段内部 75% 处距离为零、线段延长线上取最近端点、零位移返回点距。Android 工具九项模拟测试通过。父提交 02ece4e 的 [Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49377438718)通过。
 
 真机：环境未发现 adb 或 USB 设备总线，来球时按钮点亮与触屏回球仍待实测。
+
+### 多球训练与专项技术训练 · 最长连续命中
+
+原型：单人训练结算同时显示二十球中的总命中数和最长连续命中数。专项练习中，球路和落点均符合要求才计入连中，失误中断当前连续记录。重新开练时从零计数。
+
+自动测试：Godot 4.7.2 的 `bash tools/test-headless.sh` 四套通过。`tests/smoke.gd` 完成五组二十球专项，在命中与出界交替的组中核对最长连中为一球；下一组全部出界时为零。原有各球路总命中最佳成绩校验通过。Android 检查工具九项模拟测试通过。[父提交 Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49389547151)通过。
+
+真机：本环境未发现 adb 或 USB 设备总线，横屏训练结算显示待实测。
