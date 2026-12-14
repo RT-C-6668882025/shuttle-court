@@ -79,7 +79,7 @@ func load_data(path: String = PATH) -> void:
 	vibration_enabled = c.get_value("settings","vibration",true) != false
 	difficulty = clampi(int(c.get_value("settings","difficulty",0)),0,2)
 	ai_style = clampi(int(c.get_value("settings","style",0)),0,Rules.STYLES.size()-1)
-func save_data(path: String = PATH) -> void:
+func save_data(path: String = PATH) -> Error:
 	var c := ConfigFile.new()
 	for i in range(shot_counts.size()):
 		c.set_value("match_winners",str(i),match_winners[i])
@@ -113,7 +113,18 @@ func save_data(path: String = PATH) -> void:
 	c.set_value("settings","recovery_assist",recovery_assist)
 	c.set_value("settings","first_person",first_person)
 	c.set_value("settings","vibration",vibration_enabled)
-	c.save(path)
+	var pending := path+".tmp"
+	var file := FileAccess.open(pending,FileAccess.WRITE)
+	if file == null:
+		return FileAccess.get_open_error()
+	var written := file.store_string(c.encode_to_text())
+	file.flush()
+	var error := file.get_error()
+	file.close()
+	if not written or error != OK:
+		return ERR_FILE_CANT_WRITE
+	return DirAccess.rename_absolute(pending,path)
+
 func record_hit(speed: float, kind: int) -> void:
 	shot_counts[kind] += 1
 	shot_peaks[kind] = maxf(shot_peaks[kind],speed)

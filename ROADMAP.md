@@ -638,3 +638,11 @@ Godot 4.7.2 的 `tests/smoke.gd` 验证双方杀球触发、轨迹起点、飞�
 自动测试：Godot 4.7.2 运行 `bash tools/test-headless.sh` 四套通过。主场景核对每组实例数、着色器与细分方向，已有触网回归验证碰撞时刻和冲量方向。Android 检查工具的七项模拟测试通过。
 
 真机：本环境无 adb 和 USB 设备总线，安卓 GPU 实际绘制次数、帧时间及球网受击画面待采集。父提交 140fea9 的 [Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49187685164)通过。
+
+### 生涯模式、击球数据统计 · 保存失败后保留上次记录
+
+实现：存档先写入同目录临时文件，检查写入结果并关闭文件后再替换正式存档。沿用原有文件名及配置格式。
+
+自动测试：Godot 4.7.2 运行 `bash tools/test-headless.sh` 四套通过。主场景测试载入旧存档后累计两次击球，模拟临时文件无法创建，检查保存返回错误且旧档字节完全一致；恢复写入后重试，核对累计次数与最高速度。Android 检查工具七项模拟测试通过。
+
+真机：当前环境无 adb 或 USB 设备总线，安卓进程中断时的存档恢复仍待实测。父提交 2d30a7b 的 [Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49194351739)通过。
