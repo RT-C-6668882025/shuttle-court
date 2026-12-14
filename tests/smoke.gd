@@ -310,8 +310,11 @@ func run() -> void:
 		reopened._input(seek)
 		reopened._physics_process(0.5)
 		check(reopened.replay_on and reopened.replay_paused and reopened.replay_index == game.REPLAY_LIMIT-1,"tap seeks to saved final frame and holds it")
+		var duration_text := "%.2f" % ((game.REPLAY_LIMIT-1.0)/Engine.physics_ticks_per_second)
+		check(reopened.speed_label.text == "录像 %s / %s 秒" % [duration_text,duration_text],"saved replay shows source time at final sample")
 		seek.position.x = track.position.x-5
 		reopened._input(seek)
+		check(reopened.speed_label.text == "录像 0.00 / %s 秒" % duration_text,"rewind shows zero source time")
 		check(is_equal_approx(reopened.player_arm.rotation.x,0.003),"seek backwards reaches oldest frame of wrapped recording")
 		seek.position.x = track.get_center().x
 		reopened._input(seek)

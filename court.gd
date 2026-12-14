@@ -1612,6 +1612,9 @@ func refresh_hud() -> void:
 			prompt.text = "锦标赛冠军！" if owner_side == 0 else ROUND_NAMES[tournament_round]+"止步"
 			touch_label.text = "重新参赛"
 	if replay_on:
+		var final_frame := floori(float(last_frames.size())/replay_nodes.size())-1
+		var ticks := float(Engine.physics_ticks_per_second)
+		speed_label.text = "录像 %.2f / %.2f 秒" % [minf(replay_index,final_frame)/ticks,final_frame/ticks]
 		prompt.text = ("已暂停 · 点此继续" if replay_paused else "慢动作 · 点此暂停")+" · 点进度条定位 · 点场地退出"
 	for l in hit_labels:
 		l.visible = l.visible and not menu_open and not replay_on
