@@ -742,3 +742,11 @@ Godot 4.7.2 的 `tests/smoke.gd` 验证双方杀球触发、轨迹起点、飞�
 自动测试：Godot 4.7.2 的 `bash tools/test-headless.sh` 四套通过。`tests/smoke.gd` 完成五组二十球专项，在命中与出界交替的组中核对最长连中为一球；下一组全部出界时为零。原有各球路总命中最佳成绩校验通过。Android 检查工具九项模拟测试通过。[父提交 Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49389547151)通过。
 
 真机：本环境未发现 adb 或 USB 设备总线，横屏训练结算显示待实测。
+
+### 体力与移动速度 · 低速移动
+
+原型修正：摇杆轻推超过死区后，移动按输入幅度消耗体力。此前小于满幅 10% 的有效移动会同时触发静止恢复。
+
+自动测试：Godot 4.7.2 运行 `bash tools/test-headless.sh` 四套通过。`tests/smoke.gd` 验证二级运动员静止一秒体力从 50 恢复到 58.25，随后以 5% 输入向右移动一秒，横坐标增加且体力降至 58.05。Android 检查工具九项模拟测试通过。[父提交 Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49401716876)通过。
+
+真机：本环境未发现 adb 或 USB 设备总线，小幅触屏移动和体力反馈待实测。

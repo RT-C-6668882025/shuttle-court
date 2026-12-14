@@ -508,6 +508,11 @@ func run() -> void:
 	game.stamina = 50.0
 	game.move_ctl(1.0)
 	check(is_equal_approx(game.stamina,58.25),"athlete recovery applies while resting")
+	game.stick = Vector2.RIGHT*0.05
+	start_pos = game.player.position.x
+	game.move_ctl(1.0)
+	check(game.player.position.x > start_pos and is_equal_approx(game.stamina,58.05),"slow footwork costs stamina in proportion to input")
+	game.stick = Vector2.ZERO
 	game.menu_open = true
 	game.stats_open = true
 	game.update_menu()

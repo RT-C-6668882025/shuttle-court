@@ -1005,7 +1005,7 @@ func move_ctl(dt: float) -> void:
 		var mirrored := Rules.recovery_base(Vector3(predicted_landing.x,0,-predicted_landing.z),0)
 		var offset := Vector2(mirrored.x-player.position.x,-mirrored.z-player.position.z)
 		v = (offset/(dt*speed)).limit_length(0.5)
-	stamina = clampf(stamina+dt*(profile.recovery_rate if v.length()<0.1 else -4.0*v.length()),0.0,100.0)
+	stamina = clampf(stamina+dt*(profile.recovery_rate if v.is_zero_approx() else -4.0*v.length()),0.0,100.0)
 	lunge_cooldown = maxf(0,lunge_cooldown-dt)
 	var to_ball := Vector2(shuttle.position.x-player.position.x,shuttle.position.z-player.position.z)
 	if not jumped_this_return and jump_time == 0 and state == "rally" and owner_side == 1 and stamina >= 15.0:
