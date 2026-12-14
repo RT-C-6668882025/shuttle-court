@@ -994,6 +994,16 @@ func run() -> void:
 	check(game.replay_on,"recording available for Android back test")
 	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	check(not game.replay_on and not game.menu_open,"Android back exits replay to the live court")
+	game.start_mode(0)
+	game.profile.best_of_three = false
+	game.longest_rally = 12
+	game.fastest = 95
+	game.player_hit_count = 8
+	game.stamina = 23
+	game.points[0] = game.profile.match_target-1
+	game.finish_point(0,"IN")
+	game.choose_hit(0)
+	check(game.state == "serve" and game.stamina == 100.0 and game.longest_rally == 0 and game.fastest == 0 and game.player_hit_count == 0,"starting a rematch resets session statistics and stamina")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:

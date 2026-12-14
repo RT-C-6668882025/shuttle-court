@@ -614,12 +614,15 @@ func start_mode(new_mode: int, drill_stroke: int = 2) -> void:
 	drill_count = 0
 	training_good = 0
 	tournament_round = 0
+	reset_session_stats()
+	reset_point()
+	update_menu()
+
+func reset_session_stats() -> void:
 	longest_rally = 0
 	player_hit_count = 0
 	fastest = 0
 	stamina = 100.0
-	reset_point()
-	update_menu()
 
 func capture_frame() -> void:
 	var width := replay_nodes.size()
@@ -1243,7 +1246,6 @@ func hit(short_serve: bool = false) -> void:
 			else:
 				first_player_hits = 0
 				local_turn = 1
-			stamina = 100.0
 			release_stick()
 		career_stage = mini(profile.career_victories,2)
 		if mode == 4 and owner_side == 0 and tournament_round < 2:
@@ -1254,6 +1256,7 @@ func hit(short_serve: bool = false) -> void:
 		owner_side = 1 if mode in [1,2,3] else 0
 		drill_count = 0
 		training_good = 0
+		reset_session_stats()
 		reset_point()
 		refresh_hud()
 		return

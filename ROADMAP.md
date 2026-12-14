@@ -662,3 +662,11 @@ Godot 4.7.2 的 `tests/smoke.gd` 验证双方杀球触发、轨迹起点、飞�
 自动测试：Godot 4.7.2 运行 `bash tools/test-headless.sh` 四套通过。主场景依次向统计页、设置和录像播放发送返回通知，核对状态与菜单可见性。Android 检查工具七项模拟测试通过。
 
 真机：本环境无 adb 或 USB 设备总线，实体返回键、边缘手势和系统退出待安卓实测。父提交 dfe21de 的 [Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49269189373)通过。
+
+### 单打比赛、体力与击球统计 · 再赛时重置场次
+
+实现：从结算页开始新比赛时恢复满体力，清零本场最长回合、击球数与最高球速。三局两胜的局间继续沿用本场数据。
+
+自动测试：Godot 4.7.2 运行 `bash tools/test-headless.sh` 四套通过。主场景设置剩余体力 23、最长回合 12 拍、本场击球 8 次和最高球速 95，模拟单打获胜并按再赛，检查进入发球状态、体力恢复至 100、三项统计清零。Android 检查工具七项模拟测试通过。
+
+真机：当前环境无 adb 或 USB 设备总线。真机连续两场的结算与操作待验。父提交 d8eee46 的 [Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49279561813)通过。
