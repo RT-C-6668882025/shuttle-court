@@ -726,3 +726,11 @@ Godot 4.7.2 的 `tests/smoke.gd` 验证双方杀球触发、轨迹起点、飞�
 自动测试：Godot 4.7.2 运行 `bash tools/test-headless.sh` 四套通过。`tests/smoke.gd` 在第 0.5 帧连续注入失焦和后台通知，推进 3 秒后仍停在第 0.5 帧，触屏点击可恢复播放。Android 检查工具九项模拟测试通过。父提交 26de2b1 的 [Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49365292389)通过。
 
 真机：本环境未发现 adb 或 USB 设备总线，手机任务切换与恢复操作待实测。
+
+### 动态击球按钮与连续碰撞检测 · 短轨迹的接球距离
+
+原型修正：击球范围判定按球头在当前物理帧内走过的线段计算最近距离。修复位移不足 1 毫米时最近点偏向帧起点的问题。球头静止时直接计算点距。
+
+自动测试：Godot 4.7.2 的 `bash tools/test-headless.sh` 四套通过。`tests/smoke.gd` 验证长 0.4 毫米的线段内部 75% 处距离为零、线段延长线上取最近端点、零位移返回点距。Android 工具九项模拟测试通过。父提交 02ece4e 的 [Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49377438718)通过。
+
+真机：环境未发现 adb 或 USB 设备总线，来球时按钮点亮与触屏回球仍待实测。

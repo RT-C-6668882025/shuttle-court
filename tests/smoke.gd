@@ -22,6 +22,10 @@ func run() -> void:
 		vel = sample[1]
 	check(pos.distance_to(target)<0.02,"drag solver reaches target")
 	check(flight.swept_distance(Vector3(-2,0,0),Vector3(2,0,0),Vector3.ZERO)<0.001,"swept contact")
+	var short_step := Vector3.RIGHT*0.0004
+	check(flight.swept_distance(Vector3.ZERO,short_step,short_step*0.75)<1e-8,"submillimetre sweep reaches interior contact")
+	check(absf(flight.swept_distance(Vector3.ZERO,short_step,short_step*2)-short_step.length())<1e-8,"short sweep clamps beyond endpoint")
+	check(flight.swept_distance(origin,origin,target)==origin.distance_to(target),"stationary sweep uses point distance")
 	var spin_velocity := Vector3.DOWN*12
 	var spun: Basis = flight.advance_attitude(Basis.IDENTITY,spin_velocity,0.05)
 	check(spun.y.is_equal_approx(Vector3.UP) and spun.x.distance_to(Vector3.RIGHT)>0.1,"axial spin with stable tail")

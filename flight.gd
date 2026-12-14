@@ -25,7 +25,10 @@ static func advance(pos: Vector3, vel: Vector3, dt: float,kind: int = 0) -> Arra
 
 static func swept_distance(a: Vector3,b: Vector3,center: Vector3) -> float:
 	var delta := b-a
-	var t := clampf((center-a).dot(delta)/maxf(delta.length_squared(),0.000001),0.0,1.0)
+	var length_squared := delta.length_squared()
+	if length_squared == 0.0:
+		return a.distance_to(center)
+	var t := clampf((center-a).dot(delta)/length_squared,0.0,1.0)
 	return (a+delta*t).distance_to(center)
 
 # Local +Y points from the cork toward the skirt. Preserve roll between ticks.
