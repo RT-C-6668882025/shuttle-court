@@ -448,6 +448,17 @@ func run() -> void:
 	check(game.player_legs[1].rotation.z > 0,"leading leg extends toward low ball")
 	game.move_ctl(0.04)
 	check(game.stamina > 90,"lunge charges once during recovery")
+	game.owner_side = 0
+	game.recovering = true
+	game.stick = Vector2.ZERO
+	game.predicted_landing = Vector3(-2,0,-5)
+	var lunge_start := Vector2(game.player.position.x,game.player.position.z)
+	var remaining_step: Vector2 = game.lunge_direction*game.lunge_time*3.0
+	game.move_ctl(game.lunge_time)
+	var planted := Vector2(game.player.position.x,game.player.position.z)
+	check(planted.is_equal_approx(lunge_start+remaining_step),"assisted recovery waits for the lunging foot to plant")
+	game.move_ctl(0.05)
+	check(game.player.position.x < planted.x,"assisted recovery starts after the lunge finishes")
 	game.reset_point()
 	check(game.lunge_time == 0 and game.lunge_cooldown == 0 and game.player_legs[1].rotation.is_zero_approx(),"new point clears lunge pose")
 	game.state = "rally"

@@ -1001,7 +1001,7 @@ func move_ctl(dt: float) -> void:
 	var speed := (base_speed+profile.movement_bonus)*lerpf(0.72,1.0,stamina/100.0)
 	if not v.is_zero_approx():
 		recovering = false
-	elif recovering and state == "rally" and owner_side == 0 and jump_time <= 0 and dt > 0:
+	elif recovering and state == "rally" and owner_side == 0 and jump_time <= 0 and lunge_time <= 0 and dt > 0:
 		var mirrored := Rules.recovery_base(Vector3(predicted_landing.x,0,-predicted_landing.z),0)
 		var offset := Vector2(mirrored.x-player.position.x,-mirrored.z-player.position.z)
 		v = (offset/(dt*speed)).limit_length(0.5)

@@ -33,7 +33,7 @@ jobs:
           ANDROID_HOME="$RUNNER_TEMP/android-sdk"
           cli="$ANDROID_HOME/cmdline-tools/latest"
           mkdir -p "$cli"
-          curl --fail --location --retry 3 --silent --show-error https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/android-cli.zip"
+          curl --fail --location --retry 3 --retry-all-errors --silent --show-error https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/android-cli.zip"
           unzip -q "$RUNNER_TEMP/android-cli.zip" -d "$RUNNER_TEMP/android-cli"
           mv "$RUNNER_TEMP/android-cli/cmdline-tools/"* "$cli/"
           (yes || true) | "$cli/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
@@ -45,8 +45,8 @@ jobs:
         run: |
           base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
           stem="Godot_v${GODOT_VERSION}-stable"
-          curl --fail --location --retry 3 --silent --show-error "$base/${stem}_linux.x86_64.zip" -o "$RUNNER_TEMP/godot.zip"
-          curl --fail --location --retry 3 --silent --show-error "$base/${stem}_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
+          curl --fail --location --retry 3 --retry-all-errors --silent --show-error "$base/${stem}_linux.x86_64.zip" -o "$RUNNER_TEMP/godot.zip"
+          curl --fail --location --retry 3 --retry-all-errors --silent --show-error "$base/${stem}_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
           install -m 0755 "$RUNNER_TEMP/${stem}_linux.x86_64" "$RUNNER_TEMP/godot"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
