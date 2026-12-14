@@ -678,3 +678,11 @@ Godot 4.7.2 的 `tests/smoke.gd` 验证双方杀球触发、轨迹起点、飞�
 自动测试：Godot 4.7.2 运行 `bash tools/test-headless.sh` 四套通过。主场景重读已保存的 1200 帧循环录像，用触屏事件跳到末帧和首帧，分别核对时间栏为 19.98 / 19.98 秒和 0.00 / 19.98 秒。Android 检查工具七项模拟测试通过。
 
 真机：当前环境无 adb 或 USB 设备总线，横屏时间栏可读性和点按定位待验。父提交 22e994b 的 [Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49290165811)通过。
+
+### 拍线与球头碰撞 · 同平面首次接触
+
+原型：球头沿拍线平面移动时，用椭圆边界求一帧内首次触线的时刻。球头已在拍面内时从帧首计入接触。
+
+自动测试：Godot 4.7.2 执行 `bash tools/test-headless.sh` 四套通过。`tests/racket_contact_test.gd` 核对沿长轴从负两倍半径扫到正两倍半径时在帧长的 1/4 处触线、球头静止在中心时立即接触、从拍外继续远离时无接触、与拍面平行且有间距时无接触。Android 检查工具七项模拟测试通过。
+
+真机：当前执行环境无 USB 设备总线，安卓设备上的击球表现待验。父提交 b0f7068 的 [Android 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49301509538)通过。

@@ -29,7 +29,10 @@ func run() -> void:
 		check(is_equal_approx(Contact.swept_fraction(Contact.CENTER-delta,Contact.CENTER+2*delta),1.0/3.0),"both crossing directions locate contact inside the frame")
 	check(Contact.swept_fraction(Contact.CENTER+rim_x*1.1-path,Contact.CENTER+rim_x*1.1+path)<0,"outside ellipse retains assistance")
 	check(Contact.swept_fraction(Contact.CENTER+path,Contact.CENTER+2*path)<0,"same-side segment has no contact")
-	check(Contact.swept_fraction(Contact.CENTER-rim_x,Contact.CENTER+rim_x)<0,"coplanar segment keeps assisted endpoint")
+	check(is_equal_approx(Contact.swept_fraction(Contact.CENTER-2*rim_x,Contact.CENTER+2*rim_x),0.25),"coplanar sweep finds first rim contact")
+	check(Contact.swept_fraction(Contact.CENTER,Contact.CENTER) == 0,"stationary cork on strings")
+	check(Contact.swept_fraction(Contact.CENTER+2*rim_x,Contact.CENTER+3*rim_x)<0,"coplanar path moving away misses")
+	check(Contact.swept_fraction(Contact.CENTER-rim_x+path,Contact.CENTER+rim_x+path)<0,"parallel path offset from strings misses")
 
 	var game = load("res://Court.tscn").instantiate()
 	root.add_child(game)

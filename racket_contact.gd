@@ -13,7 +13,22 @@ const HALF_LOSS_RADII := 2.0
 static func swept_fraction(previous: Vector3, current: Vector3) -> float:
 	var travel := current.z-previous.z
 	if absf(travel) < 0.000001:
-		return -1.0
+		if maxf(absf(previous.z-CENTER.z),absf(current.z-CENTER.z)) > 0.000001:
+			return -1.0
+		# In the string plane, normalize the ellipse to a unit circle.
+		var start := Vector2(previous.x-CENTER.x,previous.y-CENTER.y)/RADII
+		var step := Vector2(current.x-previous.x,current.y-previous.y)/RADII
+		if start.length_squared() <= 1.000001:
+			return 0.0
+		var a := step.length_squared()
+		if a == 0.0:
+			return -1.0
+		var b := start.dot(step)
+		var discriminant := b*b-a*(start.length_squared()-1.0)
+		if discriminant < 0.0:
+			return -1.0
+		var entry := (-b-sqrt(discriminant))/a
+		return entry if entry >= 0.0 and entry <= 1.0 else -1.0
 	var fraction := (CENTER.z-previous.z)/travel
 	if fraction < 0.0 or fraction > 1.0:
 		return -1.0
