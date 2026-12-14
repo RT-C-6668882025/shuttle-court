@@ -1453,7 +1453,6 @@ func finish_point(winner: int, call: String) -> void:
 	last_frames = frames
 	frames = []
 	next_frame = 0
-	profile.save_data()
 	if mode in [1,2,3]:
 		var feedback := "自由练习"
 		if mode in [2,3]:
@@ -1474,8 +1473,12 @@ func finish_point(winner: int, call: String) -> void:
 		last_call = "%s · 已练 %d 球" % [feedback,drill_count]
 		marker.visible = false
 		state = "match" if mode != 1 and drill_count >= 20 else "point"
+		if mode == 3 and drill_count == 20:
+			profile.drill_bests[training_stroke] = maxi(profile.drill_bests[training_stroke],training_good)
+		profile.save_data()
 		cooldown = 0.9
 		return
+	profile.save_data()
 	crowd_audio.play()
 	points[winner] += 1
 	owner_side = winner
@@ -1550,6 +1553,8 @@ func refresh_hud() -> void:
 		prompt.text = "等待落点"
 	if mode in [2,3] and state == "match":
 		prompt.text = "训练完成 · %d / %d 命中" % [training_good,drill_count]
+	if mode == 3 and profile.drill_bests[training_stroke] >= 0:
+		hint_label.text = "%s专项最佳 %d / 20" % [Rules.NAMES[training_stroke],profile.drill_bests[training_stroke]]
 	if local_turn > 0:
 		score.text = "玩家 %d · 已打 %d 球 · 命中 %d" % [local_turn,drill_count,training_good]
 		if state == "match":

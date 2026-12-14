@@ -950,6 +950,22 @@ func run() -> void:
 	game.points = [20,20]
 	game.refresh_hud()
 	check(game.prompt.text.begins_with("你的赛点、对手赛点"),"first-to-target awards either side match point at tie")
+	for result in [[0,0],[1,9],[0,6],[1,4],[2,0]]:
+		game.start_mode(3,result[0])
+		for feed in range(20):
+			game.owner_side = 0
+			game.shot = result[0]
+			var center: Vector2 = game.stroke_training_zone().get_center()
+			game.shuttle.position = Vector3(center.x,0.06,center.y)
+			game.finish_point(0,"IN" if feed < result[1] else "OUT")
+			if feed < 19:
+				game.reset_point()
+	var drill_profile = load("res://player_profile.gd").new()
+	drill_profile.load_data()
+	check(drill_profile.drill_bests == PackedInt32Array([6,9,18]),"complete drill sets store isolated bests and preserve higher scores")
+	game.start_mode(3,1)
+	game.refresh_hud()
+	check(game.hint_label.text == "吊球专项最佳 9 / 20","drill displays its own best on re-entry")
 	game.queue_free()
 	await create_timer(0.25).timeout
 	if failed:

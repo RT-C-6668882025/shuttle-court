@@ -7,6 +7,7 @@ var match_winners := PackedInt32Array([0,0,0,0,0,0,0,0])
 var net_errors := PackedInt32Array([0,0,0,0,0,0,0,0])
 var out_errors := PackedInt32Array([0,0,0,0,0,0,0,0])
 var landing_counts := PackedInt32Array([0,0,0,0,0,0])
+var drill_bests := PackedInt32Array([-1,-1,-1])
 var scored_rallies := 0
 var rally_strokes := 0
 var longest_scored_rally := 0
@@ -54,6 +55,8 @@ func load_data(path: String = PATH) -> void:
 		shot_peaks[i] = maxf(0,float(c.get_value("shot_peaks",str(i),0.0)))
 	for zone in range(landing_counts.size()):
 		landing_counts[zone] = maxi(0,int(c.get_value("landing_counts",str(zone),0)))
+	for stroke in range(drill_bests.size()):
+		drill_bests[stroke] = clampi(int(c.get_value("drill_bests",str(stroke),-1)),-1,20)
 	scored_rallies = maxi(0,int(c.get_value("rallies","count",0)))
 	rally_strokes = maxi(0,int(c.get_value("rallies","strokes",0)))
 	longest_scored_rally = maxi(0,int(c.get_value("rallies","longest",0)))
@@ -86,6 +89,8 @@ func save_data(path: String = PATH) -> void:
 		c.set_value("shot_peaks",str(i),shot_peaks[i])
 	for zone in range(landing_counts.size()):
 		c.set_value("landing_counts",str(zone),landing_counts[zone])
+	for stroke in range(drill_bests.size()):
+		c.set_value("drill_bests",str(stroke),drill_bests[stroke])
 	c.set_value("rallies","count",scored_rallies)
 	c.set_value("rallies","strokes",rally_strokes)
 	c.set_value("rallies","longest",longest_scored_rally)
