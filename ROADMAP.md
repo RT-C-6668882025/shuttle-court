@@ -718,3 +718,11 @@ Godot 4.7.2 的 `tests/smoke.gd` 验证双方杀球触发、轨迹起点、飞�
 自动测试：Godot 4.7.2 运行 `bash tools/test-headless.sh` 四套通过。`tests/smoke.gd` 读取旧档中的 9 次未分类击球，追加两次杀球并重读存档，打开分析页核对使用占比为 100.0%。Android 检查工具九项模拟测试通过。父提交 daccf93 的 [Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49352708170)通过。
 
 真机：环境未发现 adb 或 USB 设备总线，手机横屏统计列的可读性待实测。
+
+### 慢动作回放 · 切到后台时保留播放位置
+
+原型：回放期间失去焦点或切到后台时暂停播放，保留当前插值帧。回到球场后，点暂停提示可从原位置继续。
+
+自动测试：Godot 4.7.2 运行 `bash tools/test-headless.sh` 四套通过。`tests/smoke.gd` 在第 0.5 帧连续注入失焦和后台通知，推进 3 秒后仍停在第 0.5 帧，触屏点击可恢复播放。Android 检查工具九项模拟测试通过。父提交 26de2b1 的 [Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49365292389)通过。
+
+真机：本环境未发现 adb 或 USB 设备总线，手机任务切换与恢复操作待实测。

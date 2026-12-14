@@ -264,6 +264,12 @@ func run() -> void:
 	var pause_touch := InputEventScreenTouch.new()
 	pause_touch.pressed = true
 	pause_touch.position = game.prompt.get_global_rect().get_center()
+	game._notification(MainLoop.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	game._notification(MainLoop.NOTIFICATION_APPLICATION_PAUSED)
+	game.tick_replay(3.0)
+	check(game.replay_paused and is_equal_approx(game.replay_index,0.5),"backgrounded replay retains fractional sample")
+	game._input(pause_touch)
+	check(not game.replay_paused,"touch resumes after background pause")
 	game._input(pause_touch)
 	var paused_camera: Transform3D = game.camera.transform
 	game._physics_process(1.0)

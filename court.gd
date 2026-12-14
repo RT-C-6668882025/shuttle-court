@@ -903,8 +903,12 @@ func _notification(what: int) -> void:
 			return
 		release_stick()
 		refresh_hud()
-	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED] and move_id >= 0:
-		release_stick()
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
+		if move_id >= 0:
+			release_stick()
+		if replay_on and not replay_paused:
+			replay_paused = true
+			refresh_hud()
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch and (e.canceled or not e.pressed):
