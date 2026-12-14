@@ -571,6 +571,11 @@ func run() -> void:
 			game.reset_point()
 			check(game.player.position.is_equal_approx(Vector3(-1.35,0,4.5)),"between feeds player must recover from previous position")
 	check(game.state == "match" and game.drill_count == 20 and game.training_good == 0,"five complete four-corner cycles finish one set")
+	for entry in [["VerticalCords",42],["HorizontalCords",7]]:
+		var group := game.get_node(entry[0]) as MultiMeshInstance3D
+		check(group.multimesh.instance_count == entry[1] and group.material_override == game.net_cords,"each strand direction shares one mesh submission and contact shader")
+		var shape := group.multimesh.mesh as BoxMesh
+		check(shape.subdivide_height == 6 if entry[1] == 42 else shape.subdivide_width == 41,"net retains vertices for local impact deformation")
 	var lamps: Array[Node] = game.find_children("*","SpotLight3D",true,false)
 	var shadow_lamps := 0
 	for lamp in lamps:

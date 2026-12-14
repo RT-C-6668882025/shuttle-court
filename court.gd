@@ -332,14 +332,14 @@ func arena() -> void:
 		box(self, Vector3(0.062,1.58,0.062), Vector3(x,0.79,0), WHITE)
 	net_cords.shader = preload("res://net_cords.gdshader")
 	net_cords.set_shader_parameter("cord_color",NAVY)
-	for i in range(42):
-		var strand := box(self, Vector3(0.009,0.76,0.013), Vector3(-3.02+i*6.04/41.0,1.14,0), NAVY)
-		strand.mesh.subdivide_height = 6
-		strand.material_override = net_cords
-	for i in range(7):
-		var strand := box(self, Vector3(6.11,0.010,0.013), Vector3(0,0.78+i*0.115,0), NAVY)
-		strand.mesh.subdivide_width = 41
-		strand.material_override = net_cords
+	var vertical := BoxMesh.new()
+	vertical.size = Vector3(0.009,0.76,0.013)
+	vertical.subdivide_height = 6
+	build_net_strands("VerticalCords",vertical,42,Vector3(-3.02,1.14,0),Vector3.RIGHT*6.04/41.0)
+	var horizontal := BoxMesh.new()
+	horizontal.size = Vector3(6.11,0.010,0.013)
+	horizontal.subdivide_width = 41
+	build_net_strands("HorizontalCords",horizontal,7,Vector3(0,0.78,0),Vector3.UP*0.115)
 	box(self, Vector3(6.20,0.037,0.025), Vector3(0,NET,0), WHITE)
 	for x in [-9.5, 9.5]:
 		box(self, Vector3(0.22,6.5,24), Vector3(x,3.25,0), NAVY)
@@ -383,6 +383,20 @@ func arena() -> void:
 	head.rings = 4
 	build_crowd_batch("CrowdBodies",body,seats,0.265,[Color("#477486"),Color("#9d685e"),Color("#536282")])
 	build_crowd_batch("CrowdHeads",head,seats,0.65,[Color("#ae8266"),Color("#805e4a"),Color("#c29778")])
+
+func build_net_strands(batch_name: String, shape: BoxMesh, count: int, start: Vector3, spacing: Vector3) -> void:
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = shape
+	batch.instance_count = count
+	for i in range(count):
+		batch.set_instance_transform(i,Transform3D(Basis.IDENTITY,start+i*spacing))
+	var strands := MultiMeshInstance3D.new()
+	strands.name = batch_name
+	strands.multimesh = batch
+	strands.material_override = net_cords
+	strands.extra_cull_margin = 0.22
+	add_child(strands)
 
 func build_crowd_batch(batch_name: String, shape: Mesh, seats: PackedVector3Array, height: float, colors: Array) -> void:
 	var batch := MultiMesh.new()

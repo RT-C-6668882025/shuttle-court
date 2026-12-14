@@ -630,3 +630,11 @@ Godot 4.7.2 的 `tests/smoke.gd` 验证双方杀球触发、轨迹起点、飞�
 自动测试：Godot 4.7.2 执行 `bash tools/test-headless.sh` 四套通过。主场景以受控落点完成专项训练，重读存档后核对高远球 6、吊球 9、杀球 18，并检查重进吊球专项后的中文提示。低成绩未覆盖高成绩。Android 检查工具七项模拟测试通过。
 
 真机：本环境无 adb 和 USB 设备总线，真机完成整组、重启后查看成绩待验。父提交 99e51f3 的 [Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49181169120)通过。
+
+### 高精度室内球馆、触网物理 · 球网网绳的批量绘制
+
+原型：将 49 个独立网绳节点合并为两组 MultiMesh，分别绘制 42 根竖绳和 7 根横绳。两组均使用触网形变着色器，保留原有细分与间距，裁剪范围向外扩展 0.22 米以容纳形变。
+
+自动测试：Godot 4.7.2 运行 `bash tools/test-headless.sh` 四套通过。主场景核对每组实例数、着色器与细分方向，已有触网回归验证碰撞时刻和冲量方向。Android 检查工具的七项模拟测试通过。
+
+真机：本环境无 adb 和 USB 设备总线，安卓 GPU 实际绘制次数、帧时间及球网受击画面待采集。父提交 140fea9 的 [Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49187685164)通过。
