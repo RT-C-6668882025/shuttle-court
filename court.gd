@@ -498,9 +498,13 @@ func menu_rect(i: int) -> Rect2:
 func update_menu() -> void:
 	stats_panel.visible = menu_open and stats_open
 	if stats_panel.visible:
-		var rows := PackedStringArray(["运动员等级 %d　移动加成 +%.2f 米/秒　体力恢复 %.2f/秒" % [profile.athlete_level,profile.movement_bonus,profile.recovery_rate], "回球次数  ·  最高初速（公里/时）  ·  触网 / 出界  ·  比赛直接得分"])
+		var rows := PackedStringArray(["运动员等级 %d　移动加成 +%.2f 米/秒　体力恢复 %.2f/秒" % [profile.athlete_level,profile.movement_bonus,profile.recovery_rate], "回球次数  ·  最高初速（公里/时）  ·  触网 / 出界  ·  比赛直接得分  ·  使用占比"])
+		var classified_hits := 0
+		for count in profile.shot_counts:
+			classified_hits += count
 		for i in range(Rules.NAMES.size()):
-			rows.append("%s    %d 次    %.1f    %d / %d    %d" % [Rules.NAMES[i],profile.shot_counts[i],profile.shot_peaks[i],profile.net_errors[i],profile.out_errors[i],profile.match_winners[i]])
+			var share := "%.1f%%" % (100.0*profile.shot_counts[i]/classified_hits) if classified_hits > 0 else "—"
+			rows.append("%s    %d 次    %.1f    %d / %d    %d    %s" % [Rules.NAMES[i],profile.shot_counts[i],profile.shot_peaks[i],profile.net_errors[i],profile.out_errors[i],profile.match_winners[i],share])
 		var landings: PackedInt32Array = profile.landing_counts
 		rows.append("界内回球落点（左 / 右）　前场 %d / %d　中场 %d / %d　后场 %d / %d" % Array(landings))
 		if profile.scored_rallies > 0:

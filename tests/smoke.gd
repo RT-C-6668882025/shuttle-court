@@ -213,6 +213,7 @@ func run() -> void:
 	game.menu_open = true
 	game.profile = restored
 	game.menu_action(15)
+	check(game.stats_panel.text.contains("100.0%"),"usage share uses classified returns despite legacy totals")
 	check(game.stats_panel.visible and game.stats_panel.text.contains("杀球    2 次    85.5"),"menu renders stroke statistics")
 	game.pointer_menu(Vector2.ZERO)
 	check(not game.stats_open and game.menu_open,"statistics returns to menu")

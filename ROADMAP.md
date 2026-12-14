@@ -710,3 +710,11 @@ Godot 4.7.2 的 `tests/smoke.gd` 验证双方杀球触发、轨迹起点、飞�
 自动测试：Godot 4.7.2 执行 `bash tools/test-headless.sh` 四套通过。`tests/smoke.gd` 从单打入口分别设置双方发球、奇偶比分，重置回合后核对「右区发球」「左区发球」「右区接发」「左区接发」。Android 工具的九项模拟测试通过。父提交 e85d8e9 的 [Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49340012459)通过。
 
 真机：当前环境无 adb 和 USB 设备总线，横屏提示的可读性仍待真机实测。
+
+### 个人技术分析 · 八种球路的使用占比
+
+原型：个人技术分析页按球路显示成功回球占比，分母为八种球路已有分类记录的总次数。旧档中仅有总数的回球不参与计算；尚无分类记录时显示「—」。
+
+自动测试：Godot 4.7.2 运行 `bash tools/test-headless.sh` 四套通过。`tests/smoke.gd` 读取旧档中的 9 次未分类击球，追加两次杀球并重读存档，打开分析页核对使用占比为 100.0%。Android 检查工具九项模拟测试通过。父提交 daccf93 的 [Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49352708170)通过。
+
+真机：环境未发现 adb 或 USB 设备总线，手机横屏统计列的可读性待实测。
