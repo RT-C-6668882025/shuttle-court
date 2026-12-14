@@ -702,3 +702,11 @@ Godot 4.7.2 的 `tests/smoke.gd` 验证双方杀球触发、轨迹起点、飞�
 自动测试：`python -m unittest discover -s tools` 九项通过，覆盖相似包名下继续安装、同名包拒绝覆盖、查询异常时不安装。所有 ADB 响应均为模拟。Godot 4.7.2 的四套无界面测试通过。父提交 390dee5 的 [Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49326879939)成功。
 
 真机：本环境未发现 adb 或 USB 设备总线，安装、启动及操作验收仍待真机执行。
+
+### 中文界面与单打比赛 · 发球区提示
+
+原型：单打、锦标赛和生涯的发球准备阶段显示玩家应在左区或右区发球或接发。发球方偶数分在右区，奇数分在左区，提示与角色站位共用同一发球区变量。
+
+自动测试：Godot 4.7.2 执行 `bash tools/test-headless.sh` 四套通过。`tests/smoke.gd` 从单打入口分别设置双方发球、奇偶比分，重置回合后核对「右区发球」「左区发球」「右区接发」「左区接发」。Android 工具的九项模拟测试通过。父提交 e85d8e9 的 [Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49340012459)通过。
+
+真机：当前环境无 adb 和 USB 设备总线，横屏提示的可读性仍待真机实测。

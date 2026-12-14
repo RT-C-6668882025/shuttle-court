@@ -1552,6 +1552,8 @@ func refresh_hud() -> void:
 			touch_label.text = "正手高远" if owner_side == 0 else "等待"
 			hit_labels[1].text = "反手短发"
 			if mode in [0,4,5]:
+				var service_court := "右区" if serve_x > 0 else "左区"
+				hint_label.text = service_court + ("发球" if owner_side == 0 else "接发") + " · " + hint_label.text
 				var chances := PackedStringArray()
 				for side in range(2):
 					if Rules.match_won(points[side]+1,points[1-side],profile.match_target,profile.win_by_two):

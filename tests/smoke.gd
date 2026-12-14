@@ -617,6 +617,9 @@ func run() -> void:
 				game.owner_side = server
 				game.points[server] = parity
 				game.reset_point()
+				game.refresh_hud()
+				var service_hint := ("右区" if parity == 0 else "左区") + ("发球" if server == 0 else "接发")
+				check(game.hint_label.text.begins_with(service_hint),"HUD shows player service court and role")
 				var receiving_sign := signf(game.serve_x)*forward
 				var landing := Vector3(receiving_sign,0.06,forward*3)
 				if placement == "line":
