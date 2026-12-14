@@ -92,6 +92,17 @@ class AndroidCheckTest(unittest.TestCase):
                 self.assertEqual(self.execute(*self.serial, "--install-and-launch"), 1)
                 self.assertFalse(any(c.startswith(("install", "shell am start")) for c in self.calls))
 
+    def test_install_with_similarly_named_package(self):
+        key = f"shell pm list packages -u --user 10 {check.PACKAGE}"
+        self.responses[key] = f"package:{check.PACKAGE}.training"
+        self.assertEqual(self.execute(*self.serial, "--install-and-launch"), 0)
+
+    def test_unrecognized_package_listing_stops_install(self):
+        key = f"shell pm list packages -u --user 10 {check.PACKAGE}"
+        self.responses[key] = "Error: user not available"
+        self.assertEqual(self.execute(*self.serial, "--install-and-launch"), 1)
+        self.assertFalse(any(c.startswith("install") for c in self.calls))
+
     def test_wrong_installed_build_is_not_launched(self):
         self.responses["shell toybox sha256sum /data/app/~~X==/abc/base.apk"] = "0" * 64 + "  base.apk"
         self.assertEqual(self.execute(*self.serial, "--launch-installed"), 1)

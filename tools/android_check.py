@@ -86,7 +86,10 @@ def check_device(serial, apk, metadata, install, launch):
     if install:
         # -R prohibits replacement, including races after the package query.
         packages = shell("pm", "list", "packages", "-u", "--user", user, PACKAGE)
-        require(not packages, "已存在同名应用、保留数据或查询异常；停止安装，不覆盖。")
+        entries = packages.splitlines()
+        require(all(re.fullmatch(r"package:[A-Za-z0-9_.]+", entry) for entry in entries),
+                "无法识别包清单；停止安装。")
+        require(f"package:{PACKAGE}" not in entries, "已存在同名应用或保留数据；停止安装，不覆盖。")
         output = adb("install", "-R", "--user", user, str(apk))
         require("Success" in output.splitlines(), f"无法确认安装成功：{output[:500]}")
         print("安装成功。")

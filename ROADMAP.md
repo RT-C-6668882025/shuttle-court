@@ -694,3 +694,11 @@ Godot 4.7.2 的 `tests/smoke.gd` 验证双方杀球触发、轨迹起点、飞�
 自动测试：`tests/racket_contact_test.gd` 验证从拍面前 0.2 微米移动至另一侧 0.4 微米，在帧长的 1/3 处触线；同侧远离、距拍面 0.2 微米平行移动均无几何接触。Godot 4.7.2 的四套无界面测试通过，主场景测试退出时报告两个 ObjectDB 实例未释放。`python -m unittest discover -s tools` 七项通过。
 
 安卓：父提交 97e311e 的 Android APK 工作流成功。当前环境无 adb 和 USB 设备总线，本条尚无真机击球记录。
+
+### 安卓安装验证 · 近似包名共存
+
+安装工具修正：Android 的包名过滤可返回多个包含查询串的应用。验证工具现逐行核对完整包名，允许与仅包名相似的应用共存，遇到目标包、保留数据或无法解析的查询结果时停止安装。
+
+自动测试：`python -m unittest discover -s tools` 九项通过，覆盖相似包名下继续安装、同名包拒绝覆盖、查询异常时不安装。所有 ADB 响应均为模拟。Godot 4.7.2 的四套无界面测试通过。父提交 390dee5 的 [Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49326879939)成功。
+
+真机：本环境未发现 adb 或 USB 设备总线，安装、启动及操作验收仍待真机执行。
