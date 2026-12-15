@@ -262,6 +262,16 @@ func run() -> void:
 	game.player_arm.rotation.x = -0.25
 	game.start_replay()
 	check(is_equal_approx(game.player_arm.rotation.x,0.003),"replay starts with oldest retained pose")
+	var speed_touch := InputEventScreenTouch.new()
+	speed_touch.pressed = true
+	speed_touch.position = game.shot_label.get_global_rect().get_center()
+	for rate in [0.2,1.0,0.4]:
+		var before: float = game.replay_index
+		game._input(speed_touch)
+		game.tick_replay(1.0/Engine.physics_ticks_per_second)
+		check(is_equal_approx(game.replay_index-before,rate) and game.shot_label.text.contains("%.1f 倍" % rate),"touch speed changes playback rate without seeking")
+	game.stop_replay()
+	game.start_replay()
 	var replay_rate: float = Engine.physics_ticks_per_second*0.4
 	game.tick_replay(0.5/replay_rate)
 	check(is_equal_approx(game.player.position.x,0.035) and is_equal_approx(game.player_arm.rotation.x,0.0035),"slow motion interpolates position and rotation between captures")

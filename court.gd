@@ -150,6 +150,8 @@ var last_frames: Array[Transform3D] = []
 var next_frame := 0
 var replay_start := 0
 var marker_was_visible := false
+const REPLAY_SPEEDS := [0.4, 0.2, 1.0]
+var replay_speed_index := 0
 var replay_paused := false
 var replay_on := false
 var replay_index := 0.0
@@ -687,6 +689,7 @@ func start_replay() -> void:
 	marker_was_visible = marker.visible
 	marker.visible = false
 	replay_index = 0.0
+	replay_speed_index = 0
 	replay_paused = false
 	replay_on = true
 	tick_replay(0)
@@ -702,7 +705,7 @@ func stop_replay() -> void:
 func tick_replay(dt: float) -> void:
 	if replay_paused:
 		return
-	replay_index += dt*Engine.physics_ticks_per_second*0.4
+	replay_index += dt*Engine.physics_ticks_per_second*float(REPLAY_SPEEDS[replay_speed_index])
 	var width := replay_nodes.size()
 	var frame_count := floori(float(last_frames.size())/width)
 	if replay_index >= frame_count:
@@ -844,6 +847,8 @@ func pointer_menu(p: Vector2) -> bool:
 			replay_paused = true
 			camera_initialized = false
 			show_replay_pose(0,width,frame_count)
+		elif shot_label.get_global_rect().has_point(p):
+			replay_speed_index = (replay_speed_index+1)%REPLAY_SPEEDS.size()
 		elif prompt.get_global_rect().has_point(p):
 			replay_paused = not replay_paused
 		else:
@@ -1629,6 +1634,7 @@ func refresh_hud() -> void:
 			prompt.text = "锦标赛冠军！" if owner_side == 0 else ROUND_NAMES[tournament_round]+"止步"
 			touch_label.text = "重新参赛"
 	if replay_on:
+		shot_label.text = "点此变速 · %.1f 倍" % REPLAY_SPEEDS[replay_speed_index]
 		var final_frame := floori(float(last_frames.size())/replay_nodes.size())-1
 		var ticks := float(Engine.physics_ticks_per_second)
 		speed_label.text = "录像 %.2f / %.2f 秒" % [minf(replay_index,final_frame)/ticks,final_frame/ticks]
