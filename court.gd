@@ -177,7 +177,8 @@ var local_turn := 0
 var first_player_hits := 0
 var games_won := Vector2i.ZERO
 var completed_game_scores := PackedStringArray()
-var config_count := 27
+var doubles_court: Control
+var config_count := 28
 var menu_selection := 0
 var recovering := false
 var stats_open := false
@@ -526,7 +527,7 @@ func update_menu() -> void:
 	menu_summary.position = Vector2(ui.size.x*0.5-425,61)
 	menu_title.text = "羽毛球对决 · 玩法与设置（方向键选择，回车确认）"
 	menu_summary.text = "冠军 %d · 胜 %d / 负 %d · 经验 %d · 击球 %d · 最快 %d 公里/时" % [profile.titles,profile.wins,profile.losses,profile.xp,profile.hits,int(profile.top_speed)]
-	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if profile.first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[opponent_style],"上回合慢动作","力度：%d%%" % roundi(power*100),"返回球场","个人技术分析","胜制："+("净胜两分" if profile.win_by_two else "先到目标分"),"多球喂球："+("四角循环" if four_corner_feeds else "随机"),"击球震动："+("开" if profile.vibration_enabled else "关"),replay_save_label,"辅助回位："+("开" if profile.recovery_assist else "关"),("赛事难度：" if mode in [4,5] else "难度：")+DIFFICULTY_NAMES[match_difficulty],"生涯："+CAREER_EVENTS[mini(profile.career_victories,2)],"吊球专项","高远球专项","双人轮流多球赛","单打："+("三局两胜" if profile.best_of_three else "一局定胜")]
+	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if profile.first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[opponent_style],"上回合慢动作","力度：%d%%" % roundi(power*100),"返回球场","个人技术分析","胜制："+("净胜两分" if profile.win_by_two else "先到目标分"),"多球喂球："+("四角循环" if four_corner_feeds else "随机"),"击球震动："+("开" if profile.vibration_enabled else "关"),replay_save_label,"辅助回位："+("开" if profile.recovery_assist else "关"),("赛事难度：" if mode in [4,5] else "难度：")+DIFFICULTY_NAMES[match_difficulty],"生涯："+CAREER_EVENTS[mini(profile.career_victories,2)],"吊球专项","高远球专项","双人轮流多球赛","单打："+("三局两胜" if profile.best_of_three else "一局定胜"),"双打 · 战术俯视"]
 	for i in range(config_count):
 		var l := menu_labels[i]
 		l.visible = menu_title.visible
@@ -550,6 +551,13 @@ func menu_action(i: int) -> void:
 	elif i == 9:
 		profile.outfit = (profile.outfit+1)%3
 		apply_outfit()
+	elif i == 27:
+		doubles_court = preload("res://doubles_court.gd").new()
+		doubles_court.font = chinese_font
+		doubles_court.game.start(0,2,profile.match_target,profile.win_by_two)
+		doubles_court.set_formation()
+		ui.add_child(doubles_court)
+		doubles_court.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	elif i == 26:
 		profile.best_of_three = not profile.best_of_three
 		if mode == 0:
@@ -906,6 +914,9 @@ func release_stick() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
+		if doubles_court != null:
+			close_doubles()
+			return
 		if replay_on:
 			stop_replay()
 		elif stats_open:
@@ -924,7 +935,21 @@ func _notification(what: int) -> void:
 			replay_paused = true
 			refresh_hud()
 
+func close_doubles() -> void:
+	doubles_court.queue_free()
+	doubles_court = null
+	refresh_hud()
+
 func _input(e: InputEvent) -> void:
+	if doubles_court != null:
+		if e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE:
+			close_doubles()
+		elif (e is InputEventScreenTouch and e.pressed) or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT):
+			if e.position.x < 145 and e.position.y < 55:
+				close_doubles()
+			else:
+				doubles_court.tap(e.position)
+		return
 	if e is InputEventScreenTouch and (e.canceled or not e.pressed):
 		if e.index == move_id:
 			release_stick()

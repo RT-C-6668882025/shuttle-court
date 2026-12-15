@@ -238,6 +238,33 @@ func run() -> void:
 	game._input(menu_key)
 	check(game.profile.first_person != previous_view and game.menu_open,"keyboard activates the selected camera setting")
 	game._input(menu_key)
+	game.menu_action(27)
+	var doubles = game.doubles_court
+	check(doubles != null and doubles.players.size() == 4,"settings launches a four-player doubles court")
+	var tap := InputEventScreenTouch.new()
+	tap.pressed = true
+	for frame in range(45):
+		doubles._physics_process(1.0/60)
+	tap.position = doubles.screen(Vector2(1.5,-4))
+	game._input(tap)
+	for frame in range(90):
+		doubles._physics_process(1.0/60)
+	check(doubles.game.points == Vector2i(0,1) and doubles.game.server() == 3,"wrong diagonal serve lands untouched and rotates service")
+	for frame in range(48):
+		doubles._physics_process(1.0/60)
+	check(doubles.flying and doubles.game.next_side() == 0,"opponents serve automatically after winning the point")
+	var returned := false
+	tap.position = doubles.screen(Vector2(-1.0,-4.0))
+	for frame in range(90):
+		doubles._physics_process(1.0/60)
+		game._input(tap)
+		if doubles.flying and doubles.game.next_side() == 1:
+			returned = true
+			break
+	check(returned,"near pair can return the CPU serve by tapping the far court")
+	tap.position = Vector2(30,20)
+	game._input(tap)
+	check(game.doubles_court == null and game.menu_open,"touch back returns to settings")
 	game.play_hit(true,true)
 	check(game.hit_audio.stream == game.smash_sound and game.smash_sound.data.size() > game.tap_sound.data.size(),"smash uses its own sound")
 	game.play_hit(false)
