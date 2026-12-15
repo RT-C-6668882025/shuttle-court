@@ -226,6 +226,18 @@ func run() -> void:
 	check(game.stats_panel.visible and game.stats_panel.text.contains("杀球    2 次    85.5"),"menu renders stroke statistics")
 	game.pointer_menu(Vector2.ZERO)
 	check(not game.stats_open and game.menu_open,"statistics returns to menu")
+	var menu_key := InputEventKey.new()
+	menu_key.pressed = true
+	var previous_bank: int = game.shot_bank
+	for key in [KEY_UP,KEY_LEFT,KEY_TAB,KEY_RIGHT,KEY_RIGHT,KEY_RIGHT,KEY_DOWN]:
+		menu_key.keycode = key
+		game._input(menu_key)
+	check(game.menu_selection == 5 and game.shot_bank == previous_bank,"menu arrows respect grid edges and isolate play shortcuts")
+	var previous_view: bool = game.profile.first_person
+	menu_key.keycode = KEY_ENTER
+	game._input(menu_key)
+	check(game.profile.first_person != previous_view and game.menu_open,"keyboard activates the selected camera setting")
+	game._input(menu_key)
 	game.play_hit(true,true)
 	check(game.hit_audio.stream == game.smash_sound and game.smash_sound.data.size() > game.tap_sound.data.size(),"smash uses its own sound")
 	game.play_hit(false)

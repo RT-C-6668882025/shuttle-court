@@ -178,6 +178,7 @@ var first_player_hits := 0
 var games_won := Vector2i.ZERO
 var completed_game_scores := PackedStringArray()
 var config_count := 27
+var menu_selection := 0
 var recovering := false
 var stats_open := false
 var stats_panel: Label
@@ -516,14 +517,14 @@ func update_menu() -> void:
 			rows.append("比赛回合 %d · 平均 %.1f 拍 · 最长 %d 拍（含发球）" % [profile.scored_rallies,float(profile.rally_strokes)/profile.scored_rallies,profile.longest_scored_rally])
 		else:
 			rows.append("比赛回合：暂无记录")
-		rows.append("点任意位置返回")
+		rows.append("点击或按回车返回")
 		stats_panel.text = "\n".join(rows)
 		stats_panel.size = ui.size
 	menu_title.visible = menu_open and not stats_open
 	menu_summary.visible = menu_title.visible
 	menu_title.position = Vector2(ui.size.x*0.5-325,12)
 	menu_summary.position = Vector2(ui.size.x*0.5-425,61)
-	menu_title.text = "羽毛球对决 · 玩法与设置"
+	menu_title.text = "羽毛球对决 · 玩法与设置（方向键选择，回车确认）"
 	menu_summary.text = "冠军 %d · 胜 %d / 负 %d · 经验 %d · 击球 %d · 最快 %d 公里/时" % [profile.titles,profile.wins,profile.losses,profile.xp,profile.hits,int(profile.top_speed)]
 	var captions := ["单打比赛","自由练习","多球训练","杀球专项","锦标赛","镜头："+("第一人称" if profile.first_person else "第三人称"),"球拍："+Rules.RACKETS[profile.racket_kind],"磅数：%d" % profile.tension,"球种："+["羽毛球","尼龙球"][profile.shuttle_kind],"服装："+["蓝色","红色","黄色"][profile.outfit],"规则：%d 分" % profile.match_target,"对手："+Rules.STYLES[opponent_style],"上回合慢动作","力度：%d%%" % roundi(power*100),"返回球场","个人技术分析","胜制："+("净胜两分" if profile.win_by_two else "先到目标分"),"多球喂球："+("四角循环" if four_corner_feeds else "随机"),"击球震动："+("开" if profile.vibration_enabled else "关"),replay_save_label,"辅助回位："+("开" if profile.recovery_assist else "关"),("赛事难度：" if mode in [4,5] else "难度：")+DIFFICULTY_NAMES[match_difficulty],"生涯："+CAREER_EVENTS[mini(profile.career_victories,2)],"吊球专项","高远球专项","双人轮流多球赛","单打："+("三局两胜" if profile.best_of_three else "一局定胜")]
 	for i in range(config_count):
@@ -780,6 +781,8 @@ func draw_pad() -> void:
 			return
 		for i in range(config_count):
 			ui.draw_rect(menu_rect(i),Color("#2b4657"))
+			if i == menu_selection:
+				ui.draw_rect(menu_rect(i),LIME,false,3.0)
 		return
 	if mode == 3 and state in ["serve","rally"]:
 		var zone := stroke_training_zone()
@@ -863,6 +866,7 @@ func pointer_menu(p: Vector2) -> bool:
 			return true
 		for i in range(config_count):
 			if menu_rect(i).has_point(p):
+				menu_selection = i
 				menu_action(i)
 				break
 		return true
@@ -947,6 +951,28 @@ func _input(e: InputEvent) -> void:
 			release_stick()
 			update_menu()
 			refresh_hud()
+			return
+		if menu_open:
+			if stats_open:
+				if e.keycode in [KEY_ENTER,KEY_KP_ENTER]:
+					stats_open = false
+					refresh_hud()
+				return
+			match e.keycode:
+				KEY_UP:
+					menu_selection = maxi(menu_selection-3,menu_selection%3)
+				KEY_DOWN:
+					if menu_selection+3 < config_count:
+						menu_selection += 3
+				KEY_LEFT:
+					if menu_selection%3 > 0:
+						menu_selection -= 1
+				KEY_RIGHT:
+					if menu_selection%3 < 2 and menu_selection+1 < config_count:
+						menu_selection += 1
+				KEY_ENTER, KEY_KP_ENTER:
+					menu_action(menu_selection)
+			ui.queue_redraw()
 			return
 		if e.keycode == KEY_TAB:
 			shot_bank = 1-shot_bank
