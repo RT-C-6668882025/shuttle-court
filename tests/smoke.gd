@@ -158,6 +158,9 @@ func run() -> void:
 	check(is_equal_approx(game.shuttle.position.y,0.06),"terminal pose on floor")
 	game.shuttle.position = Vector3(0,2,-3)
 	game.launch(1,Vector3(game.SIDE,0.06,game.BACK),1.8,0)
+	var original_kind: int = game.profile.shuttle_kind
+	game.menu_action(8)
+	check(game.profile.shuttle_kind != original_kind,"menu changes next rally shuttle selection")
 	game.dest = Vector3(4,0.06,8)
 	game.step_rally(2.0)
 	check(game.last_call.begins_with("界内") and game.shuttle.position.distance_to(Vector3(game.SIDE,0.06,game.BACK))<0.001,"actual corner landing scores despite stale aim and large timestep")
@@ -175,6 +178,8 @@ func run() -> void:
 	check(game.shuttle.position == settled and game.points == impact_score and game.last_call.begins_with("界内"),"post-point bounce does not change score or line call")
 	game.shuttle.position = Vector3(0,0.8,0.15)
 	game.launch(0,Vector3(0,0.06,-2),0.35,0)
+	check(game.rally_shuttle_kind == game.profile.shuttle_kind,"next rally uses newly selected shuttle")
+	game.menu_action(8)
 	game.step_rally(0.6)
 	check(game.last_call.begins_with("触网") and absf(game.shuttle.position.z)<0.001,"net contact precedes ground in same step")
 	check(game.surface_audio.stream == game.net_sound and game.surface_audio.position == game.shuttle.position,"net impact selects a distinct sound at the mesh")

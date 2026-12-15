@@ -120,6 +120,7 @@ var menu_title: Label
 var menu_summary: Label
 var torso: MeshInstance3D
 var player_hit_count := 0
+var rally_shuttle_kind := 0
 var rally_hits := 0
 var longest_rally := 0
 var fastest := 0.0
@@ -1357,6 +1358,8 @@ func launch(side: int, target: Vector3, flight: float, hump: float, smash: bool 
 	split_step_time = SPLIT_STEP_DURATION if side == 1 and not serving and jump_time <= 0.0 and lunge_time <= 0.0 else 0.0
 	recovering = profile.recovery_assist and side == 0 and not serving and mode in [0,4,5]
 	service_in_flight = serving and mode in [0,4,5]
+	if rally_hits == 0 or state != "rally":
+		rally_shuttle_kind = profile.shuttle_kind
 	state = "rally"
 	rally_hits += 1
 	longest_rally = maxi(longest_rally,rally_hits)
@@ -1370,14 +1373,14 @@ func launch(side: int, target: Vector3, flight: float, hump: float, smash: bool 
 	duration = flight
 	arch = hump
 	previous_shuttle = shuttle.position
-	velocity = Flight.launch_velocity(from,dest,duration,profile.shuttle_kind)
+	velocity = Flight.launch_velocity(from,dest,duration,rally_shuttle_kind)
 	# Keep vertical flight timing and intended aim. All consumers below use
 	# the actual launch velocity, including AI interception and statistics.
 	velocity *= Vector3(transfer,1.0,transfer)
 	hit_speed = velocity.length()*3.6
-	predicted_landing = Flight.predict_landing(from,velocity,profile.shuttle_kind)
+	predicted_landing = Flight.predict_landing(from,velocity,rally_shuttle_kind)
 	if side == 0:
-		var intercept := Flight.ai_intercept(from,velocity,duration,profile.shuttle_kind)
+		var intercept := Flight.ai_intercept(from,velocity,duration,rally_shuttle_kind)
 		ai_receive_position = Vector3(clampf(intercept.x,-2.5,2.5),0,clampf(intercept.z-0.28,-6.35,-0.6))
 	marker.visible = side == 1
 	marker.position = Vector3(predicted_landing.x,0.014,predicted_landing.z)
@@ -1386,18 +1389,18 @@ func step_rally(dt: float) -> void:
 	var old := shuttle.position
 	previous_shuttle = old
 	var step := dt
-	var result := Flight.advance(old,velocity,step,profile.shuttle_kind)
+	var result := Flight.advance(old,velocity,step,rally_shuttle_kind)
 	var next := result[0]
 	var landed := next.y <= 0.06 and result[1].y <= 0
 	if landed:
-		step = Flight.crossing_time(old,velocity,step,profile.shuttle_kind,Vector3.AXIS_Y,0.06)
-		result = Flight.advance(old,velocity,step,profile.shuttle_kind)
+		step = Flight.crossing_time(old,velocity,step,rally_shuttle_kind,Vector3.AXIS_Y,0.06)
+		result = Flight.advance(old,velocity,step,rally_shuttle_kind)
 		next = result[0]
 		next.y = 0.06
 	var net_fault := false
 	if old.z*next.z <= 0 and absf(old.z-next.z) > 0.00001:
-		var net_time := Flight.crossing_time(old,velocity,step,profile.shuttle_kind,Vector3.AXIS_Z,0.0)
-		var net_sample := Flight.advance(old,velocity,net_time,profile.shuttle_kind)
+		var net_time := Flight.crossing_time(old,velocity,step,rally_shuttle_kind,Vector3.AXIS_Z,0.0)
+		var net_sample := Flight.advance(old,velocity,net_time,rally_shuttle_kind)
 		var crossing := net_sample[0]
 		if crossing.y < NET+0.05 and absf(crossing.x) <= 3.13:
 			net_fault = true
@@ -1455,11 +1458,11 @@ func in_service_box(landing: Vector3) -> bool:
 
 func step_rebound(dt: float) -> void:
 	var origin := shuttle.position
-	var result := Flight.advance(origin,rebound_velocity,dt,profile.shuttle_kind)
+	var result := Flight.advance(origin,rebound_velocity,dt,rally_shuttle_kind)
 	var settling := result[0].y <= 0.06 and result[1].y <= 0
 	if settling:
-		dt = Flight.crossing_time(origin,rebound_velocity,dt,profile.shuttle_kind,Vector3.AXIS_Y,0.06)
-		result = Flight.advance(origin,rebound_velocity,dt,profile.shuttle_kind)
+		dt = Flight.crossing_time(origin,rebound_velocity,dt,rally_shuttle_kind,Vector3.AXIS_Y,0.06)
+		result = Flight.advance(origin,rebound_velocity,dt,rally_shuttle_kind)
 	shuttle.position = result[0]
 	shuttle.basis = Flight.advance_attitude(shuttle.basis,result[1],dt)
 	rebound_velocity = result[1]
