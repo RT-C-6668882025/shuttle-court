@@ -1255,7 +1255,6 @@ func hit(short_serve: bool = false) -> void:
 			refresh_hud()
 			return
 		games_won = Vector2i.ZERO
-		completed_game_scores.clear()
 		if local_turn > 0:
 			if local_turn == 1:
 				first_player_hits = training_good
@@ -1269,6 +1268,7 @@ func hit(short_serve: bool = false) -> void:
 			tournament_round += 1
 		else:
 			tournament_round = 0
+			completed_game_scores.clear()
 		points = [0,0]
 		owner_side = 1 if mode in [1,2,3] else 0
 		drill_count = 0
@@ -1540,6 +1540,8 @@ func finish_point(winner: int, call: String) -> void:
 			if games_won[winner] < 2:
 				state = "match"
 				return
+		if mode == 4:
+			completed_game_scores.append("%s %d–%d" % [ROUND_NAMES[tournament_round],points[0],points[1]])
 		if mode == 5 and winner == 0:
 			profile.career_victories += 1
 		profile.record_match(winner == 0,mode == 4 and tournament_round == 2)
@@ -1627,6 +1629,7 @@ func refresh_hud() -> void:
 			prompt.text = CAREER_EVENTS[career_stage]+"冠军！"
 			touch_label.text = "再战公开赛"
 	if mode == 4 and state == "match":
+		hint_label.text = " / ".join(completed_game_scores)
 		if owner_side == 0 and tournament_round < 2:
 			prompt.text = "晋级" + ROUND_NAMES[tournament_round+1]
 			touch_label.text = "下一轮"

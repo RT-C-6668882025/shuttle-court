@@ -424,9 +424,11 @@ func run() -> void:
 	game.start_mode(4)
 	for round_index in range(3):
 		check(game.match_difficulty == round_index and game.opponent_style == [0,2,1][round_index],"tournament opponent follows round")
-		game.points = [10,0]
+		game.points = [10,round_index]
 		game.finish_point(0,"IN")
 		game.refresh_hud()
+		var results := PackedStringArray(["八强赛 11–0","半决赛 11–1","决赛 11–2"])
+		check(game.hint_label.text == " / ".join(results.slice(0,round_index+1)),"tournament retains each completed round score in order")
 		check(game.touch_label.text == ("下一轮" if round_index < 2 else "重新参赛"),"round result has the correct action")
 		game.hit()
 	check(game.tournament_round == 0 and game.match_difficulty == 0,"new tournament starts at opening difficulty")
@@ -435,6 +437,8 @@ func run() -> void:
 	check(career.titles == starting_titles+1,"winning the final persists one championship")
 	game.points = [0,10]
 	game.finish_point(1,"IN")
+	game.refresh_hud()
+	check(game.hint_label.text == "八强赛 0–11","new tournament shows only current run on elimination")
 	game.hit()
 	check(game.tournament_round == 0 and game.profile.titles == starting_titles+1,"elimination restarts without awarding a title")
 	game.start_mode(0)
