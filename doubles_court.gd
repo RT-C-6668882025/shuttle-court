@@ -7,6 +7,7 @@ var players := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vec
 var ball := Vector3.ZERO
 var velocity := Vector3.ZERO
 var landing := Vector2.ZERO
+var local_versus := false
 var flying := false
 var pause_time := 0.0
 var status := ""
@@ -55,7 +56,12 @@ func strike(side: int, target: Vector2) -> bool:
 
 func tap(position_on_screen: Vector2) -> void:
 	var target := (position_on_screen-screen(Vector2.ZERO))/scale_factor()
-	if target.y < 0 and absf(target.x) <= Doubles.SIDE+0.6 and target.y >= -Doubles.BACK-0.6:
+	if is_zero_approx(target.y) or absf(target.x) > Doubles.SIDE+0.6 or absf(target.y) > Doubles.BACK+0.6:
+		return
+	if local_versus:
+		var side := 0 if target.y > 0 else 1
+		strike(side,Vector2(target.x,-target.y))
+	elif target.y < 0:
 		strike(0,target)
 
 func _physics_process(dt: float) -> void:
@@ -86,7 +92,7 @@ func _physics_process(dt: float) -> void:
 				runner = i
 		if runner >= 0:
 			players[runner] = players[runner].move_toward(landing,dt*3.8)
-	if game.next_side() == 1:
+	if not local_versus and game.next_side() == 1:
 		var target := Vector2(1.8 if players[0].x+players[1].x <= 0 else -1.8,5.2)
 		if not flying:
 			target.x = 1.8 if game.right_service() else -1.8
@@ -109,6 +115,8 @@ func _draw() -> void:
 	if not flying and game.winner < 0:
 		var end_sign := -1.0 if game.serving_side == 0 else 1.0
 		var across := end_sign if game.right_service() else -end_sign
+		if local_versus:
+			end_sign = -end_sign
 		var box := Rect2(screen(Vector2(0,end_sign*Doubles.SHORT_SERVICE)),Vector2.ZERO)
 		box = box.expand(screen(Vector2(across*Doubles.SIDE,end_sign*Doubles.LONG_SERVICE)))
 		draw_rect(box,Color("#2d836a"))
@@ -127,6 +135,16 @@ func _draw() -> void:
 		cue = "我方获胜" if game.winner == 0 else "对方获胜"
 	elif not flying:
 		cue = ("点对角发球区发球" if game.serving_side == 0 else "准备接发") + (" · 右区" if game.right_service() else " · 左区")
-	draw_string(font,Vector2(0,32),"双打　我方 %d : %d 对方" % [game.points.x,game.points.y],HORIZONTAL_ALIGNMENT_CENTER,size.x,26)
+	var scoreboard := "双打　我方 %d : %d 对方"
+	if local_versus:
+		scoreboard = "同屏双打　蓝队 %d : %d 红队"
+		var team := "蓝队" if game.next_side() == 0 else "红队"
+		if game.winner >= 0:
+			cue = "蓝队获胜" if game.winner == 0 else "红队获胜"
+		elif flying:
+			cue = team+"接球 · 点自己半场，落点沿球网镜像"
+		else:
+			cue = team+"发球 · 点自己半场的亮区"
+	draw_string(font,Vector2(0,32),scoreboard % [game.points.x,game.points.y],HORIZONTAL_ALIGNMENT_CENTER,size.x,26)
 	draw_string(font,Vector2(0,size.y-15),status+"　"+cue,HORIZONTAL_ALIGNMENT_CENTER,size.x,22)
 	draw_string(font,Vector2(15,32),"‹ 返回设置",HORIZONTAL_ALIGNMENT_LEFT,-1,22)

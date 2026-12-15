@@ -265,6 +265,33 @@ func run() -> void:
 	tap.position = Vector2(30,20)
 	game._input(tap)
 	check(game.doubles_court == null and game.menu_open,"touch back returns to settings")
+	game.menu_action(28)
+	doubles = game.doubles_court
+	for frame in range(45):
+		doubles._physics_process(1.0/60)
+	tap.position = doubles.screen(Vector2(1.5,-4))
+	game._input(tap)
+	check(not doubles.flying,"far half cannot serve for the near players")
+	tap.position = doubles.screen(Vector2(-1.5,4))
+	game._input(tap)
+	check(doubles.flying and doubles.landing.is_equal_approx(Vector2(-1.5,-4.0)),"near team's touch mirrors across the net")
+	tap.position = doubles.screen(Vector2(1.0,-4.0))
+	var far_return := false
+	for frame in range(90):
+		doubles._physics_process(1.0/60)
+		game._input(tap)
+		if doubles.flying and doubles.game.next_side() == 0:
+			far_return = true
+			break
+	check(far_return,"far team returns from its half on the same screen")
+	for frame in range(180):
+		doubles._physics_process(1.0/60)
+	check(doubles.game.points == Vector2i(0,1) and not doubles.flying,"far team wins untouched return and waits for human service")
+	tap.position = doubles.screen(Vector2(-1.8,-4))
+	game._input(tap)
+	check(doubles.flying and doubles.game.next_side() == 0,"winning far team serves the next rally from its half")
+	tap.position = Vector2(30,20)
+	game._input(tap)
 	game.play_hit(true,true)
 	check(game.hit_audio.stream == game.smash_sound and game.smash_sound.data.size() > game.tap_sound.data.size(),"smash uses its own sound")
 	game.play_hit(false)
