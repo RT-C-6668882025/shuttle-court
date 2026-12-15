@@ -265,6 +265,8 @@ func run() -> void:
 	tap.position = Vector2(30,20)
 	game._input(tap)
 	check(game.doubles_court == null and game.menu_open,"touch back returns to settings")
+	var previous_doubles_kind: int = game.profile.shuttle_kind
+	game.profile.shuttle_kind = 1
 	game.menu_action(28)
 	doubles = game.doubles_court
 	for frame in range(45):
@@ -274,6 +276,7 @@ func run() -> void:
 	check(not doubles.flying,"far half cannot serve for the near players")
 	tap.position = doubles.screen(Vector2(-1.5,4))
 	game._input(tap)
+	check(doubles.shuttle_kind == 1 and doubles.velocity.is_equal_approx(flight.launch_velocity(doubles.ball,Vector3(-1.5,0.06,-4),1.35,1)),"local doubles uses selected nylon launch speed")
 	check(doubles.flying and doubles.landing.is_equal_approx(Vector2(-1.5,-4.0)),"near team's touch mirrors across the net")
 	tap.position = doubles.screen(Vector2(1.0,-4.0))
 	var far_return := false
@@ -292,6 +295,7 @@ func run() -> void:
 	check(doubles.flying and doubles.game.next_side() == 0,"winning far team serves the next rally from its half")
 	tap.position = Vector2(30,20)
 	game._input(tap)
+	game.profile.shuttle_kind = previous_doubles_kind
 	game.play_hit(true,true)
 	check(game.hit_audio.stream == game.smash_sound and game.smash_sound.data.size() > game.tap_sound.data.size(),"smash uses its own sound")
 	game.play_hit(false)

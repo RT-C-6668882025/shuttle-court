@@ -554,6 +554,7 @@ func menu_action(i: int) -> void:
 	elif i in [27,28]:
 		doubles_court = preload("res://doubles_court.gd").new()
 		doubles_court.local_versus = i == 28
+		doubles_court.shuttle_kind = profile.shuttle_kind
 		doubles_court.font = chinese_font
 		doubles_court.game.start(0,2,profile.match_target,profile.win_by_two)
 		doubles_court.set_formation()

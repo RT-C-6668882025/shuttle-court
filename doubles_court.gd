@@ -7,6 +7,7 @@ var players := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vec
 var ball := Vector3.ZERO
 var velocity := Vector3.ZERO
 var landing := Vector2.ZERO
+var shuttle_kind := 0
 var local_versus := false
 var flying := false
 var pause_time := 0.0
@@ -48,7 +49,7 @@ func strike(side: int, target: Vector2) -> bool:
 		return false
 	game.hit(hitter)
 	landing = target
-	velocity = Flight.launch_velocity(ball,Vector3(target.x,0.06,target.y),1.35)
+	velocity = Flight.launch_velocity(ball,Vector3(target.x,0.06,target.y),1.35,shuttle_kind)
 	flying = true
 	status = ""
 	queue_redraw()
@@ -69,17 +70,17 @@ func _physics_process(dt: float) -> void:
 		return
 	pause_time = maxf(0,pause_time-dt)
 	if flying:
-		var sample := Flight.advance(ball,velocity,dt)
+		var sample := Flight.advance(ball,velocity,dt,shuttle_kind)
 		var next := sample[0]
 		if ball.z != 0 and ball.z*next.z <= 0:
-			var t := Flight.crossing_time(ball,velocity,dt,0,Vector3.AXIS_Z,0)
-			if Flight.advance(ball,velocity,t)[0].y < 1.55:
+			var t := Flight.crossing_time(ball,velocity,dt,shuttle_kind,Vector3.AXIS_Z,0)
+			if Flight.advance(ball,velocity,t,shuttle_kind)[0].y < 1.55:
 				game.finish_point(game.next_side())
 				end_point("触网")
 				return
 		if next.y <= 0.06:
-			var t := Flight.crossing_time(ball,velocity,dt,0,Vector3.AXIS_Y,0.06)
-			var impact := Flight.advance(ball,velocity,t)[0]
+			var t := Flight.crossing_time(ball,velocity,dt,shuttle_kind,Vector3.AXIS_Y,0.06)
+			var impact := Flight.advance(ball,velocity,t,shuttle_kind)[0]
 			var legal := game.lands_in(impact)
 			game.land(impact)
 			end_point("界内" if legal else "界外或发球区错误")

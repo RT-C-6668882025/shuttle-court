@@ -818,3 +818,11 @@ Godot 4.7.2 的 `tests/smoke.gd` 验证双方杀球触发、轨迹起点、飞�
 自动测试：Godot 4.7.2 的 `tests/smoke.gd` 通过主场景触屏入口验证红队无法代蓝队发球、蓝队发球落点镜像、红队接发得分、红队等待玩家输入并执行下一次发球。四套 Godot 无头测试与九项 Android 检查工具模拟测试通过。[上一提交 Android APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49491925538)通过。
 
 真机：当前环境无 adb 和 USB 设备总线，两人同屏操作、触点定位和整局手感仍待安卓实测。
+
+### 羽毛球类型 · 双打使用所选球种
+
+原型：双打战术俯视和同屏对战都采用进入比赛时所选的羽毛球或尼龙球。发球、回击、过网和落地计算共用该球种的阻力。
+
+自动测试：在同屏对战入口选择尼龙球，模拟触屏发球，逐分量核对尼龙球发射速度，再验证对方回击得分和下一轮发球。复验命令为 `bash tools/test-headless.sh` 和 `python -m unittest discover -s tools`。[父提交 APK 构建](https://github.com/RT-C-6668882025/shuttle-court/actions/runs/49501465541)通过。
+
+真机：当前环境缺少 adb 和 USB 设备总线，安卓双打实测待验。
