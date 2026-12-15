@@ -1622,6 +1622,8 @@ func refresh_hud() -> void:
 				prompt.text = "玩家 1　%d : %d　玩家 2 · %s" % [first_player_hits,training_good,result]
 				touch_label.text = "重新比赛"
 	if mode == 5 and state == "match":
+		var national_titles := maxi(0,profile.career_victories-(CAREER_EVENTS.size()-1))
+		hint_label.text = "生涯胜场 %d · 全国公开赛冠军 %d 次" % [profile.career_victories,national_titles]
 		if owner_side != 0:
 			prompt.text = CAREER_EVENTS[career_stage]+"失利"
 			touch_label.text = "再次挑战"

@@ -829,13 +829,17 @@ func run() -> void:
 		game.step_rally(0.25)
 		check(game.ai.position.x < 0,"opponent corrects toward the observed shuttle")
 	game.menu_action(22)
-	for result in [1,0,0,0]:
+	var expected_career_wins := 0
+	for result in [1,0,0,0,0,1]:
 		var stage_before: int = mini(game.profile.career_victories,2)
 		check(game.mode == 5 and game.match_difficulty == stage_before,"career starts at saved opponent tier")
 		game.points[result] = game.profile.match_target-1
 		game.finish_point(result,"IN")
 		check(game.state == "match","career match closes on game point")
 		game.refresh_hud()
+		if result == 0:
+			expected_career_wins += 1
+		check(game.hint_label.text == "生涯胜场 %d · 全国公开赛冠军 %d 次" % [expected_career_wins,maxi(0,expected_career_wins-2)],"career results count national titles separately from qualifiers")
 		if result == 1:
 			check(game.prompt.text.contains("失利") and game.touch_label.text == "再次挑战","career loss offers a rematch")
 		elif stage_before < 2:
@@ -850,7 +854,7 @@ func run() -> void:
 		var progress = load("res://player_profile.gd").new()
 		progress.load_data()
 		check(game.match_difficulty == mini(progress.career_victories,2),"next career match uses persisted progress")
-	check(game.profile.career_victories == 3 and game.match_difficulty == 2,"career loss does not advance and final tier remains playable")
+	check(game.profile.career_victories == 4 and game.match_difficulty == 2,"career loss does not advance and final tier remains playable")
 	game.start_mode(0)
 	check(game.match_difficulty == game.profile.difficulty,"leaving career restores singles settings")
 	for stroke: int in [1,0]:
